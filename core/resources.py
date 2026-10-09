@@ -9,7 +9,7 @@ from typing import Literal
 import pandas as pd
 import requests
 
-from core.timeseries import infer_step_minutes, resampled_end
+from core.timeseries import resample_interval_averages
 
 
 NASA_POWER_URL = "https://power.larc.nasa.gov/api/temporal/hourly/point"
@@ -96,10 +96,9 @@ def resample_resources_to_timestep(
     """
     Resample a resource dataframe (hourly or any resolution) to the target timestep.
 
-    Uses linear interpolation for all columns (GHI, wind speed, temperature).
-    GHI is clipped to >= 0 after interpolation.
-    Clearness index columns (g0_w_m2, clearness_index) are re-interpolated
-    the same way if present.
+    Treats numeric columns as interval averages, preserving their time integrals.
+    Wind power remains nonlinear in wind speed: averaging wind speed does not
+    guarantee identical generation at different simulation resolutions.
 
     Parameters
     ----------
@@ -111,21 +110,7 @@ def resample_resources_to_timestep(
     if time_step_minutes <= 0:
         raise ValueError("time_step_minutes must be > 0")
 
-    df = df.set_index("timestamp").sort_index()
-    source_step_minutes = infer_step_minutes(df.index)
-    end = resampled_end(df.index[-1], source_step_minutes, time_step_minutes)
-    new_index = pd.date_range(start=df.index[0], end=end, freq=f"{time_step_minutes}min")
-    resampled = df.reindex(df.index.union(new_index))
-    resampled = resampled.interpolate(method="time")
-    resampled = resampled.reindex(new_index)
-
-    if "ghi" in resampled.columns:
-        resampled["ghi"] = resampled["ghi"].clip(lower=0.0)
-    if "ws50m" in resampled.columns:
-        resampled["ws50m"] = resampled["ws50m"].clip(lower=0.0)
-
-    resampled = resampled.reset_index().rename(columns={"index": "timestamp"})
-    return resampled.reset_index(drop=True)
+    return resample_interval_averages(df, time_step_minutes)
 
 
 def filter_resources_by_year(df: pd.DataFrame, start_year: int, end_year: int) -> pd.DataFrame:

@@ -45,6 +45,13 @@ class SimulationTimestepRecord:
     #   Reference: IEC 62619, manufacturer datasheets.
     effective_capacity_kwh: float = 0.0
     soh_pct: float = 100.0
+    battery_stored_energy_kwh: float = 0.0
+    battery_temperature_unavailable_kwh: float = 0.0
+    # Explicit capacity-clipping adjustment; not a calibrated physical loss law.
+    battery_degradation_energy_adjustment_kwh: float = 0.0
+    # Actual storage withdrawal by discharge this timestep (kWh, not power).
+    # Includes battery discharge losses; excludes inverter losses and charging.
+    battery_internal_discharge_kwh: float = 0.0
 
     @property
     def hour_index(self) -> int:
@@ -96,9 +103,9 @@ class SimulationSummary:
     total_battery_charge_kwh: float = 0.0              # DC into battery
     total_battery_discharge_kwh: float = 0.0           # AC delivered from battery path
     total_battery_discharge_dc_kwh: float = 0.0        # DC out of battery
-    # Total energy cycled through battery over the simulated period.
-    # Used for throughput-based replacement timing (min of calendar vs throughput life).
-    # Reference: HOMER Pro battery replacement methodology (NREL/TP-710-42565).
+    # Internal discharge energy over the simulated period, kWh.
+    # Same basis as the runtime aging counter and configured lifetime allowance.
+    # Charge/DC-discharge/AC-discharge totals remain separate above.
     total_battery_throughput_kwh: float = 0.0
 
     total_inverter_loss_kwh: float = 0.0
@@ -132,6 +139,8 @@ class SimulationSummary:
     # min_effective_capacity_kwh: lowest usable capacity seen during the year.
     final_soh_pct: float = 100.0
     min_effective_capacity_kwh: float = 0.0
+    # Older saved outputs without this field used a different throughput basis.
+    battery_throughput_basis: str = "internal_discharge_energy"
 
 
 @dataclass(init=False)

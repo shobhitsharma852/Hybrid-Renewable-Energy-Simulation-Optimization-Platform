@@ -333,8 +333,11 @@ def run_dispatch_step(
     selected_converter_capacity_kw = max(0.0, float(selected_converter_capacity_kw))
 
     # Unpack battery state into local working variables.
-    battery_soc_pct = max(0.0, min(100.0, float(battery_state.soc_pct)))
     effective_capacity_kwh = max(0.0, float(battery_state.effective_capacity_kwh))
+    battery_soc_pct = (
+        100.0 * battery_state.stored_energy_kwh / effective_capacity_kwh
+        if effective_capacity_kwh > 0.0 else 0.0
+    )
 
     # Battery is only active when: enabled in config, at least one string selected,
     # AND the effective capacity is non-zero (guards against zero after full fade).
@@ -436,10 +439,22 @@ def run_dispatch_step(
     # --------------------------------------------------------
     # STEP 3. PV SURPLUS → BATTERY  (DC direct, no converter)
     # --------------------------------------------------------
+    # All charging sources share this timestep's terminal-DC allowance.
+    # Probe once before any source charges, including both current and headroom
+    # limits. Later sources receive only the unused part of this allowance.
+    remaining_battery_charge_dc_kw = (
+        _probe_max_battery_charge_kw(
+            current_soc_pct=battery_soc_pct,
+            effective_capacity_kwh=effective_capacity_kwh,
+            battery_config=battery_config,
+            selected_battery_quantity=selected_battery_quantity,
+            time_step_hours=time_step_hours,
+        ) if battery_enabled else 0.0
+    )
     if battery_enabled and remaining_pv_dc_kw > EPSILON:
         new_soc_pct, actual_charge_dc_kw, stored_delta_kwh = _apply_battery_charge(
             current_soc_pct=battery_soc_pct,
-            charge_input_kw=remaining_pv_dc_kw,
+            charge_input_kw=min(remaining_pv_dc_kw, remaining_battery_charge_dc_kw),
             effective_capacity_kwh=effective_capacity_kwh,
             battery_config=battery_config,
             selected_battery_quantity=selected_battery_quantity,
@@ -448,6 +463,9 @@ def run_dispatch_step(
 
         battery_soc_pct = new_soc_pct
         battery_charge_kw += actual_charge_dc_kw
+        remaining_battery_charge_dc_kw = max(
+            0.0, remaining_battery_charge_dc_kw - actual_charge_dc_kw
+        )
         # All PV energy stored here is renewable — track for renewable fraction.
         renewable_charge_stored_kwh += stored_delta_kwh
         remaining_pv_dc_kw -= actual_charge_dc_kw
@@ -467,6 +485,9 @@ def run_dispatch_step(
             battery_config=battery_config,
             selected_battery_quantity=selected_battery_quantity,
             time_step_hours=time_step_hours,
+        )
+        max_battery_charge_dc_kw = min(
+            max_battery_charge_dc_kw, remaining_battery_charge_dc_kw
         )
 
         rectifier_eff = get_rectifier_efficiency(converter_config)
@@ -495,6 +516,9 @@ def run_dispatch_step(
 
             battery_soc_pct = new_soc_pct
             battery_charge_kw += actual_charge_dc_kw
+            remaining_battery_charge_dc_kw = max(
+                0.0, remaining_battery_charge_dc_kw - actual_charge_dc_kw
+            )
             # Wind energy stored is also renewable — track for renewable fraction.
             renewable_charge_stored_kwh += stored_delta_kwh
             remaining_wind_ac_kw -= rect_result.input_power_kw
@@ -633,11 +657,12 @@ def run_dispatch_step(
     # --------------------------------------------------------
     # BUILD UPDATED BATTERY STATE
     # --------------------------------------------------------
-    # Throughput counts only active charge/discharge cycles — self-discharge
-    # is tracked separately as a loss, not as a throughput cycle.
+    # Lifetime throughput counts internal energy removed by active discharge.
+    # Reuse the actual storage withdrawal, including discharge losses. Charging,
+    # self-discharge and later capacity-fade adjustments do not increment it.
     new_cumulative_throughput_kwh = (
         battery_state.cumulative_throughput_kwh
-        + (battery_charge_kw + battery_discharge_dc_kw) * time_step_hours
+        + battery_energy_removed_kwh
     )
 
     updated_battery_state = BatteryState(

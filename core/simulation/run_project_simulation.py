@@ -203,9 +203,8 @@ def load_project_simulation_inputs(
     resource_df = _to_simulation_year(resource_df)
 
     # Resample both datasets to the project's chosen time resolution
-    if time_step_minutes != 60:
-        load_df = resample_load_to_timestep(load_df, time_step_minutes)
-        resource_df = resample_resources_to_timestep(resource_df, time_step_minutes)
+    load_df = resample_load_to_timestep(load_df, time_step_minutes)
+    resource_df = resample_resources_to_timestep(resource_df, time_step_minutes)
 
     if project.load.scaled_annual_energy_kwh is not None:
         load_df = scale_load_to_annual_energy(

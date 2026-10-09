@@ -7,7 +7,8 @@ from core.components.config import ComponentsConfig
 from core.optimization.design_point import DesignPoint
 from core.project import load_project
 from core.simulation.battery_soc import update_battery_state
-from core.simulation.converter_model import convert_dc_to_ac
+from core.simulation.converter_model import get_inverter_capacity_kw, get_inverter_efficiency
+from core.simulation.energy_balance import validate_energy_balance
 
 
 EPSILON: float = 1e-9
@@ -102,15 +103,18 @@ def _battery_additional_reserve_ac_kw(
     if int(design.battery_quantity) <= 0:
         return 0.0
 
+    capacity = max(0.0, float(getattr(record, "effective_capacity_kwh", 0.0)))
+    energy = capacity * float(record.battery_soc_pct) / 100.0
+    protected = min(energy, max(0.0, float(getattr(record, "battery_temperature_unavailable_kwh", 0.0))))
+    accessible_capacity = capacity - protected
+    accessible_soc = 100.0 * (energy - protected) / accessible_capacity if accessible_capacity > 0.0 else 0.0
     probe = update_battery_state(
-        current_soc_pct=float(record.battery_soc_pct),
+        current_soc_pct=accessible_soc,
         surplus_kw=0.0,
         deficit_kw=VERY_LARGE_POWER_KW,
         battery_enabled=True,
         quantity_strings=max(0, int(design.battery_quantity)),
-        effective_capacity_kwh=float(
-            getattr(record, "effective_capacity_kwh", 0.0)
-        ),
+        effective_capacity_kwh=accessible_capacity,
         nominal_voltage_v=float(getattr(battery_config, "nominal_voltage_v", 0.0)),
         max_charge_current_a=float(getattr(battery_config, "max_charge_current_a", 0.0)),
         max_discharge_current_a=float(getattr(battery_config, "max_discharge_current_a", 0.0)),
@@ -123,16 +127,14 @@ def _battery_additional_reserve_ac_kw(
     if max_battery_dc_kw <= EPSILON:
         return 0.0
 
-    inv_result = convert_dc_to_ac(
-        requested_dc_power_kw=max_battery_dc_kw,
-        converter_config=converter_config,
-        selected_inverter_capacity_kw=float(design.converter_capacity_kw),
-    )
-
-    max_possible_battery_ac_kw = max(0.0, float(inv_result.output_power_kw))
-    current_battery_ac_kw = max(0.0, float(record.battery_discharge_kw))
-
-    return max(0.0, max_possible_battery_ac_kw - current_battery_ac_kw)
+    # End-of-step energy must sustain incremental reserve for one timestep.
+    # Current discharge already occupies battery hardware and inverter capacity.
+    hardware_remaining = max(0.0, probe.max_discharge_power_kw - float(record.battery_discharge_dc_kw))
+    inverter_capacity = get_inverter_capacity_kw(
+        converter_config=converter_config, selected_capacity_kw=float(design.converter_capacity_kw))
+    inverter_remaining = max(0.0, inverter_capacity - max(
+        float(getattr(record, "inverter_output_ac_kw", 0.0)), float(record.battery_discharge_kw)))
+    return min(inverter_remaining, min(max_battery_dc_kw, hardware_remaining) * get_inverter_efficiency(converter_config))
 
 
 def _evaluate_operating_reserve(
@@ -266,6 +268,12 @@ def evaluate_candidate_constraints(
     )
 
     failure_reasons: list[str] = []
+    passes_energy_balance = False
+    if simulation_results.timestep_records:
+        balance_result, _ = validate_energy_balance(simulation_results.to_dataframe())
+        passes_energy_balance = balance_result.failed_rows == 0
+    if not passes_energy_balance:
+        failure_reasons.append("energy_balance_failed")
 
     if not passes_capacity_shortage:
         failure_reasons.append("capacity_shortage_limit_failed")
@@ -281,7 +289,7 @@ def evaluate_candidate_constraints(
     # total_capacity_shortage_kwh / passes_capacity_shortage above (matching
     # HOMER's own definition), so gating on it a second time here would make
     # the percentage-based shortage tolerance meaningless for reserve cases.
-    is_feasible = passes_capacity_shortage and passes_renewable_fraction
+    is_feasible = passes_capacity_shortage and passes_renewable_fraction and passes_energy_balance
 
     return ConstraintEvaluation(
         annual_capacity_shortage_pct=annual_capacity_shortage_pct,

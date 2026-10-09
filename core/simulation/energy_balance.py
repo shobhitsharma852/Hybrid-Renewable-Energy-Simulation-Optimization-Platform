@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pandas as pd
+import numpy as np
 
 
 DEFAULT_ENERGY_BALANCE_TOLERANCE_KW: float = 1e-6
@@ -58,7 +59,7 @@ def build_energy_balance_dataframe(
     df = timestep_df.copy()
 
     for col in required_columns:
-        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        df[col] = pd.to_numeric(df[col], errors="coerce")
 
     if include_losses:
         if "inverter_loss_kw" not in df.columns:
@@ -68,10 +69,10 @@ def build_energy_balance_dataframe(
 
         df["inverter_loss_kw"] = pd.to_numeric(
             df["inverter_loss_kw"], errors="coerce"
-        ).fillna(0.0)
+        )
         df["rectifier_loss_kw"] = pd.to_numeric(
             df["rectifier_loss_kw"], errors="coerce"
-        ).fillna(0.0)
+        )
     else:
         df["inverter_loss_kw"] = 0.0
         df["rectifier_loss_kw"] = 0.0
@@ -94,6 +95,10 @@ def build_energy_balance_dataframe(
 
     df["mismatch_kw"] = df["lhs_supply_kw"] - df["rhs_demand_kw"]
     df["abs_mismatch_kw"] = df["mismatch_kw"].abs()
+    # Invalid values must fail, even when equal negative flows cancel out.
+    checked = required_columns + ["inverter_loss_kw", "rectifier_loss_kw"]
+    valid = np.isfinite(df[checked]).all(axis=1) & (df[checked] >= 0.0).all(axis=1)
+    df.loc[~valid, "abs_mismatch_kw"] = float("inf")
 
     return df
 

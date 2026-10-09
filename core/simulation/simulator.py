@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 import pandas as pd
 
@@ -66,6 +67,14 @@ class HybridSystemSimulator:                        # Take all the system inputs
             )
 
         n_steps = len(load_df)
+        if not math.isfinite(self.inputs.time_step_hours) or self.inputs.time_step_hours <= 0:
+            raise ValueError("Simulation timestep must be finite and positive")
+        for label, frame in (("Load", load_df), ("Resource", resource_df)):
+            if "timestamp" in frame.columns:
+                timestamps = pd.to_datetime(frame["timestamp"], errors="raise")
+                expected = pd.Timedelta(hours=self.inputs.time_step_hours)
+                if timestamps.isna().any() or not timestamps.diff().dropna().eq(expected).all():
+                    raise ValueError(f"{label} timestamp spacing does not match simulation timestep")
         timestep_records: list[SimulationTimestepRecord] = []
 
         # Initialise mutable battery runtime state once, then carry it step-to-step
@@ -88,21 +97,11 @@ class HybridSystemSimulator:                        # Take all the system inputs
             effective_capacity_kwh=initial_effective_capacity_kwh,
         )
 
-        # Pre-compute capacity fade parameters once before the loop.
-        #
-        # The user inputs replacement_degradation_limit_pct (e.g. 20%) and
-        # throughput_kwh — the same values on any battery datasheet.  We derive
-        # the per-EFC fade rate internally so the user never has to calculate it:
-        #
-        #   EFC_to_EOL            = throughput_kwh / (2 x nominal_kwh_per_string)
-        #   capacity_fade_pct/EFC = replacement_degradation_limit_pct / EFC_to_EOL
-        #
-        # battery_quantity cancels: (throughput × n) / (2 × kWh × n) = throughput / (2 × kWh)
-        # so the fade rate is per-string and design-agnostic.
-        #
-        # eol_soh_pct is the SoH floor passed to apply_capacity_fade():
-        #   eol_soh_pct = 100 - replacement_degradation_limit_pct
-        # e.g. 20% degradation limit → replace at 80% SoH (IEC 62619 Li-Ion standard).
+        # Derive the EFC fade coefficient from lifetime internal-discharge energy.
+        # EFC_to_EOL = per-string lifetime throughput / nominal capacity per string.
+        # Fade per EFC = replacement degradation limit / EFC_to_EOL.
+        # String count cancels because both throughput allowance and capacity scale
+        # with the bank size. This calibrates the existing linear fade approximation.
         _rdl = components.battery.replacement_degradation_limit_pct  # shorthand
         eol_soh_pct = 100.0 - _rdl
         nominal_kwh_per_string = components.battery.nominal_capacity_kwh_per_string
@@ -122,7 +121,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
             cycle_fade_pct_per_efc = 0.0
 
         elif battery_enabled and nominal_kwh_per_string > 0.0 and _rdl > 0.0:
-            efc_to_eol = components.battery.throughput_kwh / (2.0 * nominal_kwh_per_string)
+            efc_to_eol = components.battery.throughput_kwh / nominal_kwh_per_string
             cycle_fade_pct_per_efc = _rdl / efc_to_eol if efc_to_eol > 0.0 else 0.0
 
         else:
@@ -143,7 +142,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
         )
         cumulative_arrhenius_calendar_pct = 0.0  # running sum for Arrhenius path
 
-        renewable_energy_in_battery_kwh = 0.0
+        renewable_energy_in_battery_kwh = 0.0                            # We are not considering the current SOC of battery suppose 50% as renewable energy in battery.
         total_direct_renewable_to_load_kwh = 0.0
         total_renewable_from_battery_to_load_kwh = 0.0
 
@@ -165,10 +164,11 @@ class HybridSystemSimulator:                        # Take all the system inputs
             else:
                 step_temp_c = None
 
-            # Temperature capacity correction (Step 2 of HOMER Pro ASM aging model).
+            # Idealized reversible temperature availability (not HOMER ASM).
             # This is REVERSIBLE — it adjusts the usable capacity for this hour only.
             # battery_state.effective_capacity_kwh always holds the fade-degraded (permanent)
             # capacity at standard conditions; temp_factor scales it for the current hour.
+            unavailable_energy_kwh = 0.0
             if (
                 battery_enabled
                 and components.battery.consider_temperature_effects
@@ -180,12 +180,18 @@ class HybridSystemSimulator:                        # Take all the system inputs
                     d1=components.battery.capacity_temp_d1,
                     d2=components.battery.capacity_temp_d2,
                 )
-                # Create a temporary BatteryState with temperature-adjusted capacity
-                # for this dispatch step.  The SOC% is unchanged — same stored energy,
-                # different frame of reference (smaller capacity → same kWh / larger pct).
+                # Model unavailable capacity as a bottom energy reserve. Preserve
+                # that energy outside dispatch; warming makes it accessible again.
+                # Unlike proportional energy scaling, this cutoff does not depend
+                # on how many timesteps represent the same physical duration.
+                unavailable_energy_kwh = min(
+                    battery_state.stored_energy_kwh,
+                    battery_state.effective_capacity_kwh * (1.0 - temp_factor),
+                )
                 dispatch_battery_state = BatteryState(
                     soc_pct=battery_state.soc_pct,
-                    effective_capacity_kwh=battery_state.effective_capacity_kwh * temp_factor,
+                    stored_energy_kwh=battery_state.stored_energy_kwh - unavailable_energy_kwh,
+                    effective_capacity_kwh=battery_state.effective_capacity_kwh - unavailable_energy_kwh,
                     cumulative_throughput_kwh=battery_state.cumulative_throughput_kwh,
                     soh_pct=battery_state.soh_pct,
                     cumulative_cycle_damage=battery_state.cumulative_cycle_damage,
@@ -213,15 +219,11 @@ class HybridSystemSimulator:                        # Take all the system inputs
                 dispatch_strategy=dispatch_strategy,
             )
 
-            # Step 1: restore fade-only capacity (strip temperature correction).
-            # Dispatch computed SOC% against temp-adjusted capacity; convert back to
-            # the fade-only (permanent) capacity basis so apply_capacity_fade can use
-            # the correct nominal reference.
-            # Math: stored_kwh = post.soc × temp_cap / 100 = post.soc × fade_cap × temp_factor / 100
-            #        → restored_soc = stored_kwh / fade_cap × 100 = post.soc × temp_factor
+            # Restore total energy, including the untouched temperature reserve.
             post_dispatch = dispatch.updated_battery_state
             battery_state = BatteryState(
-                soc_pct=min(100.0, post_dispatch.soc_pct * temp_factor),
+                soc_pct=post_dispatch.soc_pct,
+                stored_energy_kwh=post_dispatch.stored_energy_kwh + unavailable_energy_kwh,
                 effective_capacity_kwh=battery_state.effective_capacity_kwh,
                 cumulative_throughput_kwh=post_dispatch.cumulative_throughput_kwh,
                 soh_pct=battery_state.soh_pct,
@@ -276,6 +278,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
                 battery_state.cumulative_cycle_damage * _rdl
                 if use_dod_model else 0.0
             )
+            energy_before_fade_kwh = battery_state.stored_energy_kwh
             battery_state = apply_capacity_fade(
                 battery_state=battery_state,
                 nominal_capacity_kwh=initial_effective_capacity_kwh,
@@ -298,7 +301,9 @@ class HybridSystemSimulator:                        # Take all the system inputs
 
             renewable_energy_in_battery_kwh += dispatch.renewable_charge_stored_kwh
 
-            renewable_battery_discharge_kwh = 0.0
+
+            #This function is not of use of now , but when we will add Genset or any other dispatch strategies like the Cycle charging then we will fill the battery with the non renewable energy also , so at that time just to know that what is the percentage of renewable discharge happening from the battery.       
+            renewable_battery_discharge_kwh = 0.0    # here we have not considered the initial soc as the renewable energy in battery as we don't know that is it from renewable or non renewable source
             if (
                 dispatch.battery_energy_removed_kwh > EPSILON
                 and dispatch.battery_discharge_kw > EPSILON
@@ -312,7 +317,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
                     dispatch.battery_discharge_kw * dt * renewable_share_in_removed_energy
                 )
 
-                renewable_energy_in_battery_kwh -= (
+                renewable_energy_in_battery_kwh -= (                        # after discharing the battery how much renewable energy is left in the battery we are calculating here.
                     dispatch.battery_energy_removed_kwh
                     * renewable_share_in_removed_energy
                 )
@@ -337,6 +342,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
                     battery_charge_kw=dispatch.battery_charge_kw,
                     battery_discharge_kw=dispatch.battery_discharge_kw,
                     battery_discharge_dc_kw=dispatch.battery_discharge_dc_kw,
+                    battery_internal_discharge_kwh=dispatch.battery_energy_removed_kwh,
                     # Post-fade SOC: capacity may have shrunk since dispatch ran,
                     # so the SOC% is recalculated by apply_capacity_fade to keep
                     # the stored-energy accounting consistent.
@@ -354,6 +360,14 @@ class HybridSystemSimulator:                        # Take all the system inputs
                     # effective_capacity_kwh drifts down from nominal as SoH falls.
                     effective_capacity_kwh=battery_state.effective_capacity_kwh,
                     soh_pct=battery_state.soh_pct,
+                    battery_stored_energy_kwh=battery_state.stored_energy_kwh,
+                    battery_degradation_energy_adjustment_kwh=(
+                        energy_before_fade_kwh - battery_state.stored_energy_kwh
+                    ),
+                    battery_temperature_unavailable_kwh=min(
+                        battery_state.stored_energy_kwh,
+                        battery_state.effective_capacity_kwh * (1.0 - temp_factor),
+                    ),
                 )
             )
 
@@ -400,7 +414,7 @@ class HybridSystemSimulator:                        # Take all the system inputs
         if selected_pv_capacity_kw <= 0.0:
             return 0.0
 
-        row = resource_df.iloc[step_index]       #get the resource data for the current timestep from the resource dataframe
+        row = resource_df.iloc[step_index]       
 
         result = compute_pv_power_from_resource_row(
             resource_row=row,
@@ -496,20 +510,8 @@ class HybridSystemSimulator:                        # Take all the system inputs
             summary.total_inverter_output_kwh += r.inverter_output_ac_kw * dt
             summary.total_rectifier_input_kwh += r.rectifier_input_ac_kw * dt
             summary.total_rectifier_output_kwh += r.rectifier_output_dc_kw * dt
-            # Throughput convention — verified against HOMER Pro "Annual Battery Throughput":
-            #   (charge_DC + discharge_DC) / 2
-            # Both sides measured at battery DC terminals (before inverter/rectifier).
-            # charge_DC    = r.battery_charge_kw         — DC power INTO battery terminals
-            # discharge_DC = r.battery_discharge_dc_kw  — DC power OUT of battery terminals
-            #                                              (discharge_AC / inverter_efficiency)
-            # HOMER confirms this via its battery tab: Annual Throughput ≈ (Energy_In + Energy_Out)/2
-            # where Energy_Out is DC (verified: 18,000,000 / 1,508,045 = 11.9 yr matches HOMER's
-            # "Expected Life" display exactly).
-            # Using discharge_AC (post-inverter) was wrong — it understates throughput by ~5%
-            # (the inverter efficiency gap), making battery life appear longer than it really is.
-            summary.total_battery_throughput_kwh += (
-                r.battery_charge_kw + r.battery_discharge_dc_kw
-            ) / 2.0 * dt
+            # Same internal-discharge energy as the runtime aging counter.
+            summary.total_battery_throughput_kwh += r.battery_internal_discharge_kwh
 
         if summary.total_load_kwh > EPSILON:
             summary.unmet_load_fraction_pct = (

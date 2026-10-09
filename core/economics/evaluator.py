@@ -404,8 +404,9 @@ def _battery_lifetime_years(
     total_lifetime_throughput_kwh = per_string_lifetime_kwh * n_strings
 
     # Annual throughput for all strings combined (from simulation summary).
-    # Uses HOMER Pro convention: (charge_DC + discharge_AC) / 2 per timestep,
-    # so this value matches the unit in which manufacturers specify lifetime throughput.
+    # Internal discharge energy: sum(discharge_DC / eta_discharge * dt).
+    # Configured lifetime throughput must use the same convention. Datasheet
+    # terminal-discharge or two-way allowances require explicit conversion.
     annual_throughput_kwh = max(0.0, float(
         getattr(getattr(simulation_results, "summary", None),
                 "total_battery_throughput_kwh", 0.0)

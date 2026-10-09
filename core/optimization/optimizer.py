@@ -271,7 +271,7 @@ def _evaluate_candidate(task: tuple[int, object]) -> CandidateSimulationResult:
     economic_assumptions = ctx["economic_assumptions"]
     project_name = ctx["project_name"]
 
-    try:
+    try:                                         #Try means try to evaluate this candidate. If anything crashes, don't crash the whole optimization.
         sim_inputs = SimulationInputs(
             load_df=base.load_df,
             resource_df=base.resource_df,
@@ -320,14 +320,14 @@ def _evaluate_candidate(task: tuple[int, object]) -> CandidateSimulationResult:
         )
 
 
-def _get_project_dir(project_name: str) -> Path:
+def _get_project_dir(project_name: str) -> Path:              #constructs the projects/<project_name> and verfies it it exits.
     project_dir = Path("projects") / project_name
     if not project_dir.exists():
         raise FileNotFoundError(f"Project folder not found: {project_dir}")
     return project_dir
 
 
-def _ensure_outputs_dir(project_name: str) -> Path:
+def _ensure_outputs_dir(project_name: str) -> Path:          #creates:projects/<project_name>/outputs/, if it doesn't already exist.
     outputs_dir = _get_project_dir(project_name) / "outputs"
     outputs_dir.mkdir(parents=True, exist_ok=True)
     return outputs_dir
@@ -341,8 +341,8 @@ def _build_candidate_result(
     constraint_eval,
     economic_eval,
 ) -> CandidateSimulationResult:
-    summary = simulation_results.summary
-    balance_result, _ = validate_energy_balance(simulation_results.to_dataframe())
+    summary = simulation_results.summary    #Instead of looking through all 8,760 timestep records, it takes the annual summary.
+    balance_result, _ = validate_energy_balance(simulation_results.to_dataframe())   #InputEnergy≈OutputEnergy+Losses
 
     total_load_kwh = float(summary.total_load_kwh)
     total_unmet_load_kwh = float(summary.total_unmet_load_kwh)
@@ -378,8 +378,10 @@ def _build_candidate_result(
         passes_capacity_shortage=bool(constraint_eval.passes_capacity_shortage),
         passes_renewable_fraction=bool(constraint_eval.passes_renewable_fraction),
         passes_operating_reserve=bool(constraint_eval.passes_operating_reserve),
-        is_feasible=bool(constraint_eval.is_feasible),
-        failure_reasons=tuple(constraint_eval.failure_reasons),
+        is_feasible=bool(constraint_eval.is_feasible) and balance_result.total_rows > 0 and balance_result.failed_rows == 0,
+        failure_reasons=tuple(dict.fromkeys(tuple(constraint_eval.failure_reasons) + (
+            ("energy_balance_failed",) if balance_result.total_rows == 0 or balance_result.failed_rows else ()
+        ))),
         direct_capital_cost=float(economic_eval.direct_capital_cost),
         annual_fixed_om_cost=float(economic_eval.annual_fixed_om_cost),
         annual_grid_net_cost=float(economic_eval.annual_grid_net_cost),
@@ -397,14 +399,14 @@ def _build_candidate_result(
     )
 
 
-def run_optimization_sweep(
+def run_optimization_sweep(           # the master function which runs the optimization. read this function as Prepare the optimization, generate candidates, send them to workers, collect the results, save everything, return everything.
     project_name: str,
-    save_outputs: bool = True,
+    save_outputs: bool = True,       #with true at end it creates the projects/<project_name>/outputs/ folder and saves the optimization results in it.
     constraints: OptimizationConstraints | None = None,
     economic_assumptions: EconomicAssumptions | None = None,
     progress_callback: Callable[[int, int], None] | None = None,
 ) -> OptimizationSweepResult:
-    base_inputs = load_project_simulation_inputs(project_name=project_name)
+    base_inputs = load_project_simulation_inputs(project_name=project_name)   #this will remain same for the project and will be shared with all workers. It contains load, resource, components, time_step_hours, dispatch_strategy, latitude_deg, longitude_deg, timezone_offset_hours, allow_import, allow_export, import_limit_kw, export_limit_kw.
     candidate_generation = generate_design_candidates(base_inputs.components)
 
     constraints_used = (
@@ -419,7 +421,7 @@ def run_optimization_sweep(
         else build_default_economic_assumptions_for_project(project_name, base_inputs.components)
     )
 
-    sweep_result = OptimizationSweepResult(
+    sweep_result = OptimizationSweepResult(    #creates an empty optimization result box which will be filled with the results of all candidates.
         project_name=project_name,
         constraints_used=constraints_used,
         economic_assumptions_used=economic_assumptions_used,
@@ -434,7 +436,7 @@ def run_optimization_sweep(
     n_workers = min(os.cpu_count() or 1, total)
     completed = 0
 
-    with ProcessPoolExecutor(
+    with ProcessPoolExecutor(                       #This creates a pool of independent Python processes.
         max_workers=n_workers,
         initializer=_worker_init,
         initargs=(base_inputs, constraints_used, economic_assumptions_used, project_name),
@@ -475,6 +477,7 @@ def save_optimization_sweep_outputs(
         "failed_runs": sum(1 for x in sweep_result.candidate_results if not x.run_success),
         "feasible_candidates": sum(1 for x in sweep_result.candidate_results if x.is_feasible),
         "best_solution_summary": sweep_result.best_solution_summary(),
+        "battery_throughput_basis": "internal_discharge_energy",
     }
 
     with open(meta_path, "w", encoding="utf-8") as f:

@@ -186,10 +186,13 @@ def render_battery_component_panel(currency_symbol: str = "₹") -> None:
         )
 
         throughput_kwh = formatted_number_input(
-            "Throughput (kWh)",
+            "Lifetime Throughput (kWh per string)",
             key="ui_battery_throughput_kwh",
             min_value=0.0,
             value=float(st.session_state.get("ui_battery_throughput_kwh", DEFAULT_BATTERY.throughput_kwh)),
+            help=("Lifetime energy withdrawn from storage during discharge, including battery "
+                  "discharge losses. Charging energy is not added. Use an allowance on this "
+                  "same basis; manufacturer throughput conventions can differ."),
         )
 
         lifetime_years = st.number_input(

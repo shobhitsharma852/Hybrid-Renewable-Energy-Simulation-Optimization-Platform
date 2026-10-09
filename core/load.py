@@ -11,7 +11,7 @@ import warnings
 
 import pandas as pd
 
-from core.timeseries import infer_step_minutes, resampled_end
+from core.timeseries import resample_interval_averages
 
 
 @dataclass(frozen=True)
@@ -389,27 +389,7 @@ def resample_load_to_timestep(
     if time_step_minutes <= 0:
         raise ValueError("time_step_minutes must be > 0")
 
-    df = df.set_index("timestamp").sort_index()
-    source_time_step_minutes = infer_step_minutes(df.index)
-
-    if abs(source_time_step_minutes - float(time_step_minutes)) <= 1e-9:
-        return df.reset_index()[["timestamp", "load_kw"]].reset_index(drop=True)
-
-    end = resampled_end(df.index[-1], source_time_step_minutes, time_step_minutes)
-    new_index = pd.date_range(start=df.index[0], end=end, freq=f"{time_step_minutes}min")
-
-    if time_step_minutes < source_time_step_minutes:
-        # Piecewise constant hold: repeat the last known value within each source interval.
-        resampled = df.reindex(df.index.union(new_index)).sort_index()
-        resampled["load_kw"] = pd.to_numeric(resampled["load_kw"], errors="coerce").ffill()
-        resampled = resampled.reindex(new_index)
-    else:
-        # Aggregate finer data into coarser intervals using mean power.
-        resampled = df.resample(f"{time_step_minutes}min").mean().reindex(new_index)
-
-    resampled = resampled.clip(lower=0.0)
-    resampled = resampled.reset_index().rename(columns={"index": "timestamp"})
-    return resampled[["timestamp", "load_kw"]].reset_index(drop=True)
+    return resample_interval_averages(df[["timestamp", "load_kw"]], time_step_minutes)
 
 
 def scale_load_to_annual_energy(

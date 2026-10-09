@@ -96,7 +96,8 @@ class BatteryComponentConfig:
     # Minimum state of charge (%)
     minimum_state_of_charge_pct: float = 20.0
 
-    # Lifetime throughput (kWh)
+    # Lifetime INTERNAL DISCHARGE energy per string (kWh), including battery
+    # discharge losses. Existing numeric inputs are retained without rescaling.
     throughput_kwh: float = 3_000_000.0
 
     # --------------------------------------------------------
@@ -111,7 +112,7 @@ class BatteryComponentConfig:
     # The simulator derives the per-EFC fade rate internally from this value and
     # throughput_kwh so the user never needs to calculate %/EFC directly:
     #
-    #   EFC_to_EOL            = throughput_kwh / (2 x nominal_capacity_kwh_per_string)
+    #   EFC_to_EOL            = throughput_kwh / nominal_capacity_kwh_per_string
     #   capacity_fade_pct/EFC = replacement_degradation_limit_pct / EFC_to_EOL
     #
     # Calendar aging (time-based) is handled by the replacement logic in the

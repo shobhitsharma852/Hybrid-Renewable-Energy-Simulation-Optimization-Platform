@@ -41,11 +41,11 @@ class BatteryState:
         THIS field — never from the config's nominal value directly.
 
     cumulative_throughput_kwh
-        Total energy cycled through the battery since simulation start.
-        Updated each step.  Used for:
-          • mid-simulation replacement checks (throughput life = lifetime_kwh / annual_throughput)
-          • end-of-year accounting in SimulationSummary
-        Does NOT include self-discharge loss (passive, not a cycle).
+        Internal energy removed by active discharge since simulation start.
+        Includes battery discharge losses; excludes charging, self-discharge and
+        capacity-clipping adjustments. Used for EFC aging; the annual sum on the
+        same basis is used for economic lifetime. No physical replacement occurs
+        merely because this counter reaches its configured allowance.
 
     soh_pct
         State of Health expressed as a percentage of original capacity.
@@ -57,7 +57,7 @@ class BatteryState:
     """
     soc_pct: float
     effective_capacity_kwh: float
-    cumulative_throughput_kwh: float = 0.0    # kWh of energy that has physically passed through the battery since simulation start.
+    cumulative_throughput_kwh: float = 0.0    # Internal discharge energy, kWh.
     soh_pct: float = 100.0
 
     # DoD-based cycle damage tracking (Miner's rule).
@@ -75,6 +75,15 @@ class BatteryState:
     # 0 = idle / not yet started, 1 = charging, -1 = discharging.
     half_cycle_direction: int = 0
 
+    # Authoritative energy state. Legacy callers may initialize from SOC once.
+    stored_energy_kwh: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.stored_energy_kwh is None:
+            self.stored_energy_kwh = self.effective_capacity_kwh * self.soc_pct / 100.0
+        elif self.effective_capacity_kwh > 0.0:
+            self.soc_pct = 100.0 * self.stored_energy_kwh / self.effective_capacity_kwh
+
 
 # ============================================================
 # SECTION 1 — RESULT DATACLASS FOR CHARGE / DISCHARGE STEP
@@ -91,10 +100,9 @@ class BatteryChargeDischargeResult:
     max_charge_power_kw: float
     max_discharge_power_kw: float
 
-    # kWh of energy that physically passed through the battery this step.
-    # = charge input kWh  OR  discharge output kWh  (only one occurs per step).
-    # Used to track cumulative throughput for degradation / replacement timing.
-    # Reference: HOMER Pro battery replacement methodology (NREL/TP-710-42565).
+    # Internal energy removed by active discharge this step, kWh.
+    # Zero during charging/idle; discharge-terminal energy / discharge efficiency.
+    # This is the lifetime-throughput basis, not the sum of terminal energy flows.
     throughput_kwh_this_step: float = 0.0
 
 
@@ -111,95 +119,26 @@ def apply_capacity_fade(
     cumulative_calendar_fade_pct: float = 0.0,
     dod_fade_pct: float = 0.0,
 ) -> BatteryState:
-    """
-    Apply linear capacity fade to battery_state based on cycling and calendar aging.
+    """Apply the configured capacity-fade approximation after dispatch.
 
-    Called once per timestep after dispatch, using the updated cumulative throughput.
-    Returns a new BatteryState with effective_capacity_kwh and soh_pct updated.
-    If both fade rates are zero, returns battery_state unchanged (zero-cost path).
+    Lifetime throughput is internal energy removed by active discharge, including
+    battery discharge losses but excluding charging, self-discharge and explicit
+    capacity-clipping adjustments. EFC = cumulative_throughput_kwh / nominal_capacity_kwh.
+    One EFC therefore removes one nominal bank capacity from storage.
 
-    FADE MODEL
-    ----------
-    We use a linear approximation to the full Arrhenius / power-law aging model
-    (Schmalstieg et al. 2014).  It is the same approach used in HOMER Pro's
-    simplified battery degradation mode and in Lazard LCOS v7.0:
+    The simulator calibrates the linear cycle-fade coefficient as the configured
+    degradation limit divided by (per-string lifetime throughput / per-string
+    nominal capacity). A lifetime allowance consumed once reaches that limit.
+    This is Hyreo's capacity-fade approximation, not a validated ASM aging model.
 
-        cycle_fade_pct    = capacity_fade_pct_per_efc × EFC
-        calendar_fade_pct = calendar_fade_pct_per_year × elapsed_years
-        soh_pct           = 100 - max(cycle_fade_pct, calendar_fade_pct)
+    The existing combination rule uses the largest of cycle, calendar and DoD
+    fade. The simulator disables EFC fade when the alternative DoD model is active.
+    The end-of-life SOH floor does not itself perform a physical replacement;
+    replacement expenditure is still projected separately by the economics code.
 
-    WHY max() AND NOT ADDITION
-    --------------------------
-    HOMER Pro's rule: "End of life determined by calendar or cycling degradation,
-    whichever is greater."  Adding the two fades would double-count: a battery
-    that reaches EOL via cycling at year 10 and would have reached EOL via calendar
-    at year 12 has NOT suffered 2× degradation — it failed once, at year 10.
-    max() correctly captures "whichever mechanism gets there first."
-    As future steps add Arrhenius calendar aging (temperature-dependent) and
-    Rainflow cycle counting (DoD-dependent), the combining rule stays max().
-
-    EFC (Equivalent Full Cycle):
-        EFC = cumulative_throughput_kwh / (2 × nominal_capacity_kwh)
-
-    The factor of 2 in the EFC denominator:
-        One full cycle = one full charge (nominal_capacity_kwh) plus one full
-        discharge (nominal_capacity_kwh) = 2 × nominal_capacity_kwh of throughput.
-        Dividing total throughput by this converts kWh-cycled to full-cycle count.
-    References: IEEE 2030.2.1; Xu et al. (2016) Applied Energy.
-
-    SOC RECLAMPING AFTER CAPACITY SHRINK
-    ------------------------------------
-    When effective_capacity_kwh decreases, absolute stored energy (kWh) stays
-    the same but the SOC percentage rises.  If stored energy would exceed the
-    new (smaller) capacity, SOC is clamped to 100%:
-        stored_kwh  = old_capacity × (old_soc_pct / 100)
-        new_soc_pct = min(100, 100 × stored_kwh / new_capacity)
-
-    EOL CLAMP
-    ---------
-    Capacity is clamped at end_of_life_soh_pct — below EOL the battery would
-    be replaced.  Replacement economics (cost, timing) are computed separately
-    by the economics evaluator using lifetime_years and throughput_kwh.
-
-    Parameters
-    ----------
-    battery_state : BatteryState
-        Current state AFTER dispatch (contains updated cumulative_throughput_kwh).
-    nominal_capacity_kwh : float
-        Battery's original rated capacity (constant throughout simulation).
-        = nominal_capacity_kwh_per_string × n_strings.
-        Used as the EFC denominator and as the 100%-SoH reference.
-    elapsed_hours : float
-        Total simulation hours elapsed so far (used for calendar aging).
-        Typically (step_index + 1) × time_step_hours.
-    end_of_life_soh_pct : float
-        SoH floor — capacity will not fall below this × nominal.
-        Typically 80.0 per IEC 62619:2022.
-    capacity_fade_pct_per_efc : float, optional
-        % capacity lost per EFC (simple EFC model).  0.0 = disabled.
-        Disable when using the DoD model (cycle_life_a > 0) to avoid double-counting.
-    cumulative_calendar_fade_pct : float, optional
-        Total calendar capacity lost (%) accumulated from simulation start.
-        Computed by the simulator — either as rate × elapsed_years (fixed-rate model)
-        or as the Arrhenius-integrated sum (temperature-dependent model).
-        0.0 = calendar aging disabled (default).
-    dod_fade_pct : float, optional
-        Pre-computed fade from DoD-based cycle damage:
-            dod_fade_pct = cumulative_cycle_damage × replacement_degradation_limit_pct
-        0.0 = DoD model disabled (default).  Included in the max() combining rule.
-
-    Returns
-    -------
-    BatteryState with updated soc_pct, effective_capacity_kwh, soh_pct.
-    cumulative_throughput_kwh is carried forward unchanged.
-
-    References
-    ----------
-    Schmalstieg et al. (2014) J. Power Sources 309:86-95
-    Pelletier et al. (2017) J. Power Sources 359:468-479
-    NREL/TP-5400-74010 — BESS degradation modeling
-    IEC 62619:2022 — Safety requirements for secondary lithium cells
-    Xu et al. (2016) Applied Energy 177:537-545
+    Stored energy is preserved where possible. Energy above a reduced capacity
+    is clipped and the simulator records that adjustment separately. The runtime
+    throughput counter is carried forward unchanged by this function.
     """
     # Fast path: all fade mechanisms disabled — return unchanged.
     if capacity_fade_pct_per_efc <= 0.0 and cumulative_calendar_fade_pct <= 0.0 and dod_fade_pct <= 0.0:
@@ -209,9 +148,8 @@ def apply_capacity_fade(
         return battery_state
 
     # ---- Cycle fade (EFC model) ----
-    # EFC = total throughput / (2 × nominal capacity).
-    # The 2× denominator accounts for both charge and discharge halves of each cycle.
-    efc = battery_state.cumulative_throughput_kwh / (2.0 * nominal_capacity_kwh)
+    # Internal discharge counter: one nominal capacity removed = one EFC.
+    efc = battery_state.cumulative_throughput_kwh / nominal_capacity_kwh
     cycle_fade_pct = capacity_fade_pct_per_efc * efc
 
     # ---- Calendar fade ----
@@ -225,8 +163,8 @@ def apply_capacity_fade(
 
     # ---- Combined SoH — max() rule, then clamped at EOL floor ----
     # All three fade mechanisms compete; the most advanced mechanism "wins."
-    # HOMER Pro rule: "EOL by calendar or cycling degradation, whichever is greater."
-    # Adding the three fades would double-count — max() is physically correct.
+    # Preserve the existing dominant-fade approximation; this is a model choice,
+    # not a general physical law for combining degradation mechanisms.
     # The EOL floor stops further degradation in the model; replacement economics
     # are handled separately by the evaluator via lifetime_years / throughput_kwh.
     dominant_fade_pct = max(cycle_fade_pct, calendar_fade_pct, dod_fade_pct)
@@ -239,9 +177,10 @@ def apply_capacity_fade(
     new_effective_capacity_kwh = nominal_capacity_kwh * (new_soh_pct / 100.0)
 
     # ---- SOC reclamp ----
-    # Absolute stored energy is unchanged; SOC% rises when capacity shrinks.
-    # Cap at 100% (excess would be unphysical — treated as if battery is full).
-    old_stored_kwh = battery_state.effective_capacity_kwh * (battery_state.soc_pct / 100.0)
+    # Preserve energy up to the new capacity. The simulator reports any clipping
+    # as battery_degradation_energy_adjustment_kwh; this is an accounting policy,
+    # not a calibrated degradation-related energy loss law.
+    old_stored_kwh = battery_state.stored_energy_kwh
     if new_effective_capacity_kwh > 0.0:
         new_soc_pct = min(100.0, 100.0 * old_stored_kwh / new_effective_capacity_kwh)
     else:
@@ -726,13 +665,13 @@ def update_battery_state(
         battery_discharge_kw = actual_discharge_kw
 
     # Final clamp: floating-point rounding can push stored energy slightly out of bounds.
-    stored_energy_kwh = max(min_allowed_energy_kwh, min(max_allowed_energy_kwh, stored_energy_kwh))
+    # Minimum SOC restricts discharge; it must never create energy below reserve.
+    stored_energy_kwh = max(0.0, min(max_allowed_energy_kwh, stored_energy_kwh))
     new_soc_pct = 100.0 * stored_energy_kwh / total_capacity_kwh
 
-    # Throughput = energy that moved through the battery this step.
-    # Only charge OR discharge occurs per step, so summing is safe (one is always 0).
-    # Used to track cumulative throughput for degradation / replacement timing.
-    throughput_kwh_this_step = (battery_charge_kw + battery_discharge_kw) * time_step_hours
+    # Lifetime throughput is internal discharge energy only. Charge and idle
+    # steps add zero; discharge includes the energy lost inside the battery.
+    throughput_kwh_this_step = battery_discharge_kw / eta_discharge * time_step_hours
 
     return BatteryChargeDischargeResult(
         battery_charge_kw=battery_charge_kw,

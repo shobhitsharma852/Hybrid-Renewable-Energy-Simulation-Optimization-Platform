@@ -440,7 +440,7 @@ def test_resample_load_to_timestep_uses_stepwise_repeat_for_finer_resolution():
 
     out = resample_load_to_timestep(df, 30)
 
-    assert list(out["load_kw"]) == [10.0, 10.0, 20.0, 20.0, 30.0]
+    assert list(out["load_kw"]) == [10.0, 10.0, 20.0, 20.0, 30.0, 30.0]
 
 
 def test_create_weekday_weekend_monthly_load_applies_profiles_and_month_scaling():

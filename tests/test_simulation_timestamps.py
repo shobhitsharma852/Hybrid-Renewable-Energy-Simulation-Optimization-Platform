@@ -27,6 +27,8 @@ from core.resources import save_resources
 from core.simulation import HybridSystemSimulator, SimulationInputs
 from core.simulation.run_project_simulation import load_project_simulation_inputs
 from core.load import annual_energy_kwh
+from dataclasses import replace
+from core.project import load_project
 
 
 def _make_test_root(label: str) -> Path:
@@ -226,7 +228,23 @@ def test_load_project_simulation_inputs_allows_different_years_with_same_structu
     finally:
         os.chdir(original_cwd)
 
-    assert len(inputs.load_df) == len(inputs.resource_df) == 13
+    # Four hourly interval averages cover four hours, including the final hour.
+    assert len(inputs.load_df) == len(inputs.resource_df) == 16
+
+
+def test_hourly_project_aggregates_quarter_hour_inputs(tmp_path, monkeypatch):
+    project_dir = tmp_path / "projects" / "hourly"
+    _write_test_project(project_dir)
+    save_project(replace(load_project(project_dir), simulation_time_step_minutes=60), project_dir)
+    timestamps = pd.date_range("2025-01-01", periods=8, freq="15min")
+    save_load(pd.DataFrame(dict(timestamp=timestamps, load_kw=100.)), project_dir)
+    save_resources(pd.DataFrame(dict(timestamp=timestamps, ghi=[0., 1000., 1000., 1000.]*2,
+        ws50m=0., temperature=25.)), project_dir)
+    monkeypatch.chdir(tmp_path)
+    inputs = load_project_simulation_inputs("hourly")
+    assert len(inputs.load_df) == len(inputs.resource_df) == 2
+    assert inputs.resource_df.ghi.tolist() == pytest.approx([750., 750.])
+    assert HybridSystemSimulator(inputs).run().summary.total_load_kwh == pytest.approx(200.)
 
 
 def test_load_project_simulation_inputs_applies_scaled_annual_energy() -> None:
