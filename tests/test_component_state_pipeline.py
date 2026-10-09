@@ -79,6 +79,38 @@ def test_save_current_component_uses_live_ui_state_not_stale_draft(tmp_path):
     assert saved["converter"]["capacity_kw_options"] == [0.0, 250.0, 500.0]
 
 
+def test_battery_ageing_settings_survive_save_and_reload(tmp_path):
+    folder = tmp_path / "project_ageing"
+    folder.mkdir()
+    save_components_dict(default_components_dict(), folder)
+
+    state: dict = {}
+    initialize_component_session(state, folder)
+    prepare_component_ui_state(state, "Battery")
+
+    edits = {
+        "replacement_degradation_limit_pct": 0.0,
+        "calendar_fade_pct_per_year": 1.5,
+        "arrhenius_ea_ev": 0.7,
+        "temperature_reference_c": 20.0,
+        "cycle_life_a": 4000.0,
+        "cycle_life_beta": 1.1,
+        "consider_temperature_effects": True,
+        "capacity_temp_d0": 0.9,
+        "capacity_temp_d1": 0.004,
+        "capacity_temp_d2": -4e-05,
+    }
+    for key, value in edits.items():
+        state[f"ui_battery_{key}"] = value
+
+    save_current_component(folder, state, "Battery")
+    saved = load_components_dict(folder)["battery"]
+    assert {key: saved[key] for key in edits} == edits
+
+    reload_saved_current_component(state, folder, "Battery")
+    assert {key: state[f"ui_battery_{key}"] for key in edits} == edits
+
+
 def test_reload_saved_current_component_overwrites_ui_values(tmp_path):
     folder = tmp_path / "project_d"
     folder.mkdir()

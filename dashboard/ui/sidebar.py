@@ -59,4 +59,4 @@ def render_left_panel():
         st.sidebar.success("Power source added")
 
     st.sidebar.markdown("---")
-    st.sidebar.caption("Hybrid HOMER Engine (MVP)")
+    st.sidebar.caption("Hybrid Renewable Energy Optimizer")

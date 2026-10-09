@@ -17,6 +17,24 @@ State = MutableMapping[str, Any]
 
 COMPONENT_NAMES = ["PV", "Wind", "Battery", "Converter", "Grid"]
 
+DEFAULT_BATTERY = BatteryComponentConfig()
+
+# Battery ageing/temperature inputs on the Battery panel. Without these in the
+# load/save round trip, saving the battery wrote them out of components.json and
+# the next load silently restored code defaults (e.g. degradation limit 20%).
+BATTERY_AGEING_FIELDS = (
+    "replacement_degradation_limit_pct",
+    "calendar_fade_pct_per_year",
+    "arrhenius_ea_ev",
+    "temperature_reference_c",
+    "cycle_life_a",
+    "cycle_life_beta",
+    "consider_temperature_effects",
+    "capacity_temp_d0",
+    "capacity_temp_d1",
+    "capacity_temp_d2",
+)
+
 COMPONENT_TO_PREFIXES = {
     "PV": ["pv_"],
     "Wind": ["wind_"],
@@ -221,6 +239,8 @@ def write_component_to_ui(state: State, selected_component: str, component_data:
         _set_ui(state, "battery_initial_state_of_charge_pct", battery["initial_state_of_charge_pct"], force)
         _set_ui(state, "battery_minimum_state_of_charge_pct", battery["minimum_state_of_charge_pct"], force)
         _set_ui(state, "battery_throughput_kwh", battery["throughput_kwh"], force)
+        for key in BATTERY_AGEING_FIELDS:
+            _set_ui(state, f"battery_{key}", battery.get(key, getattr(DEFAULT_BATTERY, key)), force)
         _set_ui(state, "battery_capital_cost_per_string", battery["capital_cost_per_string"], force)
         _set_ui(state, "battery_replacement_cost_per_string", battery["replacement_cost_per_string"], force)
         _set_ui(state, "battery_om_cost_per_string_per_year", battery["om_cost_per_string_per_year"], force)
@@ -394,6 +414,12 @@ def build_battery_from_state(state: State) -> dict:
         "initial_state_of_charge_pct": float(_read_ui(state, "battery_initial_state_of_charge_pct")),
         "minimum_state_of_charge_pct": float(_read_ui(state, "battery_minimum_state_of_charge_pct")),
         "throughput_kwh": float(_read_ui(state, "battery_throughput_kwh")),
+        **{
+            key: type(getattr(DEFAULT_BATTERY, key))(
+                _read_ui_default(state, f"battery_{key}", getattr(DEFAULT_BATTERY, key))
+            )
+            for key in BATTERY_AGEING_FIELDS
+        },
         "capital_cost_per_string": float(_read_ui(state, "battery_capital_cost_per_string")),
         "replacement_cost_per_string": float(_read_ui(state, "battery_replacement_cost_per_string")),
         "om_cost_per_string_per_year": float(_read_ui(state, "battery_om_cost_per_string_per_year")),

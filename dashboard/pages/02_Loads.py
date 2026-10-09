@@ -27,6 +27,8 @@ from dashboard.ui.sidebar import render_left_panel
 from dashboard.ui.layout import top_bar
 from dashboard.ui.formatting import formatted_number_input
 
+st.set_page_config(page_title="Load | Hybrid Renewable Energy Optimizer", page_icon="⚡", layout="wide")
+
 top_bar("Load")
 render_left_panel()
 

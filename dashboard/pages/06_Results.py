@@ -26,7 +26,7 @@ EPSILON: float = 1e-9
 # ============================================================
 # PAGE CONFIG
 # ============================================================
-st.set_page_config(page_title="Simulation Results", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Results | Hybrid Renewable Energy Optimizer", page_icon="📊", layout="wide")
 st.logo("dashboard/assets/insolare_logo.png", size="large")
 st.markdown("""
 <style>

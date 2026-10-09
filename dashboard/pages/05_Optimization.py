@@ -27,7 +27,7 @@ from dashboard.ui.state import active_project_name, set_active_project_folder_na
 
 
 st.set_page_config(
-    page_title="Optimization",
+    page_title="Optimization | Hybrid Renewable Energy Optimizer",
     page_icon="📈",
     layout="wide",
 )

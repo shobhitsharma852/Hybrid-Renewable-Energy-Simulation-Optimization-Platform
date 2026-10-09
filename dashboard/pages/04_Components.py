@@ -29,7 +29,7 @@ from dashboard.ui.state import active_project_folder
 
 
 st.set_page_config(
-    page_title="Components",
+    page_title="Components | Hybrid Renewable Energy Optimizer",
     page_icon="🧩",
     layout="wide",
 )

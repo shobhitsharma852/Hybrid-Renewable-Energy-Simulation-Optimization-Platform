@@ -25,7 +25,7 @@ from dashboard.ui.sidebar import render_left_panel
 from dashboard.ui.state import active_project_folder
 
 
-st.set_page_config(page_title="Resources Setup", page_icon="☀️", layout="wide")
+st.set_page_config(page_title="Resources | Hybrid Renewable Energy Optimizer", page_icon="☀️", layout="wide")
 
 top_bar("Resources")
 render_left_panel()

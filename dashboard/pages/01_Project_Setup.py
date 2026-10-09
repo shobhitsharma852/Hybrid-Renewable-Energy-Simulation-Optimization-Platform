@@ -19,7 +19,7 @@ from dashboard.ui.layout import top_bar
 from dashboard.ui.sidebar import render_left_panel
 from dashboard.ui.state import active_project_folder, set_active_project
 
-st.set_page_config(page_title="Project Setup", page_icon="🏗️", layout="wide")
+st.set_page_config(page_title="Project Setup | Hybrid Renewable Energy Optimizer", page_icon="🏗️", layout="wide")
 
 top_bar("Project Setup")
 render_left_panel()
