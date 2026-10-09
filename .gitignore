@@ -29,3 +29,9 @@ projects/*/outputs/
 
 # Generated test/load data
 projects/*/load_generation.json
+
+# Local validation/benchmark outputs and research experiments. The dated
+# reports, benchmark summaries and experiment scripts live on the
+# `validation-archive` branch; docs/VALIDATION.md summarises the findings.
+docs/benchmarks/
+experiments/
