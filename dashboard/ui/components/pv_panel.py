@@ -242,14 +242,15 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
 
         st.divider()
         use_clearness_index_cap = st.checkbox(
-            "Use Clearness Index Cap (HOMER-matched GHI processing)",
+            "Use Clearness Index Cap (optional, not HOMER behaviour)",
             value=st.session_state.get("ui_pv_use_clearness_index_cap", False),
             key="ui_pv_use_clearness_index_cap",
             help=(
-                "When ON: effective GHI = min(Kt, kt_max) x G0. "
+                "When ON: effective GHI = min(Kt, kt_max) x G0 in every hour. "
                 "Requires clearness index columns in the saved resources CSV "
                 "(compute them on the Resources page). "
-                "Reduces PV error vs HOMER from ~1% to ~0.07%."
+                "Leave OFF to match HOMER: the PV model already replaces Kt > 1 "
+                "with 0.75, which is what HOMER does."
             ),
         )
 
@@ -261,7 +262,7 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
             step=0.01,
             disabled=not use_clearness_index_cap,
             key="ui_pv_kt_max",
-            help="Standard Duffie & Beckman clear-sky maximum = 0.82. HOMER uses this value.",
+            help="Duffie & Beckman clear-sky maximum = 0.82. HOMER does not apply this cap.",
         )
 
     # ------------------ TEMPERATURE ------------------

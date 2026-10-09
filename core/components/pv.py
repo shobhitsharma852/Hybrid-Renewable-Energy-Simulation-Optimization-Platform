@@ -89,10 +89,10 @@ class PVOrientationSettings:
     use_default_azimuth: bool = True
     panel_azimuth_deg: float | None = None
 
-    # Clearness index cap (HOMER-style GHI processing):
-    # When True, G0 is computed using HOMER's EoT formula for each hour,
-    # Kt = GHI / G0 is capped at kt_max, and effective GHI = Kt_capped × G0.
-    # This removes physically impossible GHI values from NASA POWER data.
+    # Optional clearness index cap — NOT HOMER behaviour, keep off to match HOMER:
+    # Kt = GHI / G0 (cached resource columns) is capped at kt_max and effective
+    # GHI = Kt_capped × G0, lowering every hour above kt_max. HOMER itself only
+    # replaces kT > 1 with 0.75, which the PV model always applies regardless.
     # Requires project lat/lon to be passed into SimulationInputs.
     use_clearness_index_cap: bool = False
     kt_max: float = 0.82

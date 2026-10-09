@@ -9,7 +9,7 @@ from __future__ import annotations
 # What this file does:
 #   1. Resolve panel tilt and azimuth from config
 #   2. Compute POA irradiance via Erbs decomposition + HDKR tilted-plane model
-#   3. Compute PV cell temperature using NOCT method
+#   3. Compute PV cell temperature using HOMER's efficiency-aware NOCT balance
 #   4. Compute HOMER-style PV output with optional temperature correction
 #   5. Provide a clean per-hour PV result object
 # ============================================================
@@ -35,6 +35,16 @@ EPSILON: float = 1e-9
 
 # Solar constant (W/m²) used for extraterrestrial radiation
 SOLAR_CONSTANT_W_M2: float = 1367.0
+
+# HOMER replaces an impossible clearness index (GHI above the timestep-average
+# extraterrestrial G0) with this value before Erbs/HDKR. Not in HOMER's published
+# method; inferred from HOMER Pro 3.18.4 exports (Dhule, 60- and 1-minute runs):
+# the trigger is exactly kT > 1 and the per-hour implied reset value is 0.75.
+HOMER_KT_RESET_THRESHOLD: float = 1.0
+HOMER_KT_RESET_VALUE: float = 0.75
+
+# Transmittance-absorptance product in HOMER's PV cell-temperature balance.
+HOMER_TAU_ALPHA: float = 0.9
 
 
 # ============================================================
@@ -118,28 +128,49 @@ def _day_of_year(timestamp: pd.Timestamp) -> int:
     return int(timestamp.dayofyear)
 
 
+def _homer_day_number(day_of_year: int) -> int:
+    """
+    HOMER's day number n for its solar-geometry equations: 1 January is n = 0.
+
+    HOMER's documentation writes n as the day of the year, but its exported solar
+    altitude only reproduces with this zero-based count. Using the calendar day
+    of year (1 January = 1) put the sun up to 6.4° away from HOMER's exported
+    position (HOMER Pro 3.18.4, Dhule export); with n = day_of_year - 1 the
+    worst daylight-hour difference is 0.009°.
+    """
+    return day_of_year - 1
+
+
 def _solar_declination_deg(day_of_year: int) -> float:
-    """Solar declination (degrees) via Cooper's equation."""
-    return 23.45 * math.sin(math.radians(360.0 / 365.0 * (284 + day_of_year)))
+    """Solar declination (degrees): HOMER/Cooper δ = 23.45° sin(360°(284 + n)/365)."""
+    n = _homer_day_number(day_of_year)
+    return 23.45 * math.sin(math.radians(360.0 / 365.0 * (284 + n)))
 
 
 def _equation_of_time_hours(day_of_year: int) -> float:
     """
-    Equation of time in hours — Spencer approximation.
+    Equation of time in hours — HOMER's documented formula.
 
-    E [min] = 9.87 sin2B − 7.53 cosB − 1.5 sinB  →  divide by 60 for hours.
+    E = 3.82 (0.000075 + 0.001868 cos B − 0.032077 sin B
+              − 0.014615 cos 2B − 0.04089 sin 2B),  B = 360°(n − 1)/365
 
-    Note: the D&B / HOMER-documented formula (3.82×...) is more accurate
-    astronomically, but empirical testing shows HOMER's internal PV calculation
-    behaves closer to this Spencer form (switching to D&B increased the tilted-
-    panel error from +0.39% to +2.85% vs HOMER). We keep Spencer here so that
-    solar-geometry output matches HOMER's observable results.
+    with n = _homer_day_number(day_of_year).
+
+    The previous Spencer form (9.87 sin2B − 7.53 cosB − 1.5 sinB) used a day angle
+    that does not belong with those coefficients and was up to 29 minutes off
+    this formula. It had been kept because it matched HOMER's ANNUAL PV total
+    more closely, but only by cancelling other errors: against HOMER's hourly
+    export it gave 85.9 kW hourly PV RMSE versus 29.8 kW with this formula.
     """
-    B = math.radians(360.0 / 365.0 * (day_of_year - 1))
-    eot_minutes = (9.87 * math.sin(2 * B)
-                   - 7.53 * math.cos(B)
-                   - 1.5  * math.sin(B))
-    return eot_minutes / 60.0
+    n = _homer_day_number(day_of_year)
+    B = math.radians(360.0 / 365.0 * (n - 1))
+    return 3.82 * (
+        0.000075
+        + 0.001868 * math.cos(B)
+        - 0.032077 * math.sin(B)
+        - 0.014615 * math.cos(2 * B)
+        - 0.04089 * math.sin(2 * B)
+    )
 
 
 def _infer_time_step_hours_from_df(resource_df: pd.DataFrame) -> float:
@@ -199,8 +230,9 @@ def _extraterrestrial_radiation_w_m2(day_of_year: int) -> float:
 
     Matches resources.py and HOMER. The old 5-term Spencer eccentricity differed
     by up to ±0.22%, which compounded the EoT error on tilted panels.
+    n is HOMER's zero-based day number, as in the declination and equation of time.
     """
-    B = math.radians(360.0 / 365.0 * (day_of_year - 1))
+    B = math.radians(360.0 / 365.0 * _homer_day_number(day_of_year))
     return SOLAR_CONSTANT_W_M2 * (1.0 + 0.033 * math.cos(B))
 
 
@@ -401,7 +433,16 @@ def compute_poa_from_ghi(
     G0_h = _integrated_g0_h_w_m2(lat_r, dec_r, G0, omega_r, time_step_hours)
 
     kt = ghi_w_m2 / G0_h if G0_h > EPSILON else 0.0
-    kt = max(0.0, min(kt, 1.0))  # physical bounds
+
+    # GHI above extraterrestrial G0 is impossible; HOMER then uses kT = 0.75 and
+    # the matching GHI for every downstream term (beam, diffuse, reflected).
+    # See HOMER_KT_RESET_VALUE. Sub-hourly steps near sunrise hit this often
+    # because hourly GHI is held flat while G0 rises within the hour — HOMER
+    # does the same, so this is expected, not a resampling defect.
+    if kt > HOMER_KT_RESET_THRESHOLD:
+        kt = HOMER_KT_RESET_VALUE
+        ghi_w_m2 = HOMER_KT_RESET_VALUE * G0_h
+    kt = max(0.0, kt)
 
     fd = _erbs_diffuse_fraction(kt)
     diffuse_h = fd * ghi_w_m2
@@ -455,16 +496,32 @@ def compute_cell_temperature_c(
     ambient_temperature_c: float,
     irradiance_kw_per_m2: float,
     nominal_operating_cell_temp_c: float,
+    efficiency_stc_pct: float,
+    temperature_coefficient_pct_per_degC: float,
 ) -> float:
     """
-    PV cell temperature via NOCT approximation.
+    PV cell temperature from HOMER's efficiency-aware NOCT energy balance.
 
-    Tc = Ta + ((NOCT − 20) / 800) × Gt(W/m²)
+        Tc = Ta + A (1 − ηc/τα),  ηc = η_STC (1 + αp (Tc − 25)),  A = (NOCT − 20) Gt/800
+
+    Tc appears on both sides because the converted electricity is not heat.
+    Solved for Tc, with q = η_STC/τα:
+
+        Tc = [Ta + A (1 − q + q αp 25)] / (1 + A q αp)
+
+    The simpler Tc = Ta + A ignores η and ran ~4 °C hot at full sun, with
+    2.8 °C RMSE against HOMER's exported cell temperature; this form reproduces
+    it within 0.0001 °C when given HOMER's panel irradiance.
     """
     irradiance_w_per_m2 = _clamp_non_negative(irradiance_kw_per_m2) * 1000.0
-    return float(ambient_temperature_c) + (
-        (float(nominal_operating_cell_temp_c) - 20.0) / 800.0
-    ) * irradiance_w_per_m2
+    a = (float(nominal_operating_cell_temp_c) - 20.0) * irradiance_w_per_m2 / 800.0
+    alpha = _percent_to_fraction(temperature_coefficient_pct_per_degC)
+    q = _percent_to_fraction(efficiency_stc_pct) / HOMER_TAU_ALPHA
+    denominator = 1.0 + a * q * alpha
+    if not math.isfinite(denominator) or denominator <= 0.0:
+        raise ValueError("Invalid PV cell-temperature energy balance")
+    return (float(ambient_temperature_c)
+            + a * (1.0 - q + q * alpha * T_CELL_STC_C)) / denominator
 
 
 def compute_temperature_correction_factor(
@@ -576,6 +633,10 @@ def compute_pv_power_for_timestep(
             ambient_temperature_c=ambient_temperature_c,
             irradiance_kw_per_m2=irradiance_kw_per_m2,
             nominal_operating_cell_temp_c=temperature_settings.nominal_operating_cell_temp_c,
+            efficiency_stc_pct=temperature_settings.efficiency_stc_pct,
+            temperature_coefficient_pct_per_degC=(
+                temperature_settings.temperature_coefficient_pct_per_degC
+            ),
         )
     else:
         cell_temperature_c = ambient_temperature_c
@@ -650,6 +711,9 @@ def compute_pv_power_from_resource_row(
         )
 
         if use_kt:
+            # Optional legacy adjustment, not HOMER behaviour: it lowers GHI in
+            # every hour with cached kT above kt_max. HOMER only resets kT > 1,
+            # which compute_poa_from_ghi always does.
             kt = _safe_float(resource_row["clearness_index"], default=0.0)
             g0 = _safe_float(resource_row["g0_w_m2"], default=0.0)
             kt_cap = float(orientation.kt_max)

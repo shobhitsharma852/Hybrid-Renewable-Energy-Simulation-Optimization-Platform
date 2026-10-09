@@ -180,15 +180,19 @@ def test_pv_formula() -> list[TR]:
     )
     res.append(chk("PV STC: GHI=1000, Tc=25?C (temp disabled) -> 800 kW", 800.0, pv_stc, "kW"))
 
-    # 1c ? NOCT cell temperature: Tc = 35 + (47?20)/800?1000 = 68.75?C
+    # 1c: HOMER efficiency-aware NOCT balance (eta_STC 13%, alpha -0.5 %/C):
+    # A = 27*1000/800 = 33.75, q = 0.13/0.9; Tc = (35 + A*0.8375)/(1 - A*q*0.005) = 64.846 C
     tc = compute_cell_temperature_c(
         ambient_temperature_c=35.0,
         irradiance_kw_per_m2=1.0,
         nominal_operating_cell_temp_c=47.0,
+        efficiency_stc_pct=13.0,
+        temperature_coefficient_pct_per_degC=-0.5,
     )
-    res.append(chk("PV NOCT Tc: Ta=35?C, GHI=1000 -> Tc=68.75?C", 68.75, tc, "?C", tol=0.001))
+    res.append(chk("PV HOMER Tc: Ta=35 C, POA=1000 -> Tc=64.846 C", 64.8462524, tc, "C", tol=0.001))
 
-    # 1d ? with temperature effects: temp_factor = 1+(?0.005)?(68.75?25) = 0.78125
+    # 1d: power equation at a specified cell temperature of 68.75 C
+    # temp_factor = 1+(-0.005)*(68.75-25) = 0.78125
     # Ppv = 1000 ? 0.8 ? 1.0 ? 0.78125 = 625 kW
     _, _, pv_hot = compute_pv_power_output(
         rated_capacity_kw=1000.0, derating_factor=0.8,
