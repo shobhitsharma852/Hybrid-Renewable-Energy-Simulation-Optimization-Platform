@@ -34,7 +34,7 @@
       "panel_slope_deg": 21.0,
       "use_default_azimuth": false,
       "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": true,
+      "use_clearness_index_cap": false,
       "kt_max": 0.82
     },
     "temperature": {

@@ -37,7 +37,7 @@
       "panel_slope_deg": 21.0,
       "use_default_azimuth": false,
       "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": true,
+      "use_clearness_index_cap": false,
       "kt_max": 0.82
     },
     "temperature": {
@@ -124,15 +124,15 @@
   "battery": {
     "enabled": true,
     "use_search_space": true,
+    "optimizer_qty_min": 0,
+    "optimizer_qty_max": 40,
+    "optimizer_set_limits": false,
     "battery_model_name": "Generic 1 MWh Li-Ion BESS",
     "quantity_options": [
       2,
       4,
       6
     ],
-    "optimizer_qty_min": 0,
-    "optimizer_qty_max": 40,
-    "optimizer_set_limits": false,
     "nominal_voltage_v": 600.0,
     "nominal_capacity_kwh_per_string": 1000.0,
     "roundtrip_efficiency_pct": 90.0,
@@ -142,7 +142,7 @@
     "initial_state_of_charge_pct": 50.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
-    "replacement_degradation_limit_pct": 20.0,
+    "replacement_degradation_limit_pct": 0.0,
     "calendar_fade_pct_per_year": 0.0,
     "arrhenius_ea_ev": 0.0,
     "temperature_reference_c": 25.0,
