@@ -21,6 +21,9 @@ test_runtime_tmp/
 .DS_Store
 Thumbs.db
 
+# Office temporary lock files (created while a Word/Excel file is open)
+~$*
+
 # Claude AI tool memory — personal/tool files, not project code
 .claude/
 
