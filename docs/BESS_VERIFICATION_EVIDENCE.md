@@ -1,6 +1,6 @@
 ## Appendix A. Project configuration and worked reference design
 
-These settings were read from saved project configurations on 26 October 2026. They are input snapshots, not newly run results. Note (1 December 2026): the battery `string_size` and converter `parallel_with_ac_generator` fields shown below have since been removed from the model and project files; they never affected any calculation, so the values and results in this appendix are unchanged. The compact bank values below use each enabled component's maximum configured option, which is the single-run fallback selection. They do not identify a previously optimized or saved design.
+These settings were read from saved project configurations on 1 December 2026. They are input snapshots, not newly run results. The compact bank values below use each enabled component's maximum configured option, which is the single-run fallback selection. They do not identify a previously optimized or saved design.
 
 | Project | Battery enabled / max option | Nominal bank, kWh | Internal roundtrip, % | Converter max option, kW AC |
 |---|---|---:|---:|---:|
@@ -30,7 +30,6 @@ Dhule is used as a concrete reference because the repository already documents t
 | roundtrip_efficiency_pct | 90.0 | Saved components.json |
 | max_charge_current_a | 1670.0 | Saved components.json |
 | max_discharge_current_a | 5000.0 | Saved components.json |
-| string_size | 1 | Saved components.json (field removed from the model on 1 December 2026; it was never used in calculations) |
 | initial_state_of_charge_pct | 50.0 | Saved components.json |
 | minimum_state_of_charge_pct | 20.0 | Saved components.json |
 | throughput_kwh | 3000000.0 | Saved components.json |
@@ -67,7 +66,6 @@ Dhule is used as a concrete reference because the repository already documents t
 | inverter_efficiency_pct | 95.0 | Saved components.json |
 | rectifier_relative_capacity_pct | 100.0 | Saved components.json |
 | rectifier_efficiency_pct | 95.0 | Saved components.json |
-| parallel_with_ac_generator | false | Saved components.json (field removed from the model on 1 December 2026; no generator component exists) |
 
 ### A.2 Dhule fallback-design derivation
 
@@ -79,34 +77,34 @@ A physical autonomy estimate must also account for actual SOC, accessible capaci
 
 ## Appendix B. Source provenance and lookup register
 
-Git HEAD at document generation: 14fe99225ac24f4897783b039070d82f3382a258
+Git HEAD at document generation: 54508be76461d7d0b7695de19b56e57f5e8cb548
 
 Hashes identify the working-tree files actually inspected. Line references are lookup aids for this snapshot. Local source changes can exist beyond Git HEAD.
 
 ### core/components/battery.py
 
-SHA-256: 456A58A63EDD6627D9FD3F6C5690277B8D3173C1C7DC854C64B4A8A7943377C2
+SHA-256: 6C55D380BC8DC72BE80F05FB3F3FE9F0B21FFDF3BF9451C733DDB503F4ED4554
 - Line 32: class BatteryComponentConfig:
-- Line 251: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
-- Line 267: def validate_battery_component(battery: BatteryComponentConfig) -> None:
+- Line 252: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
+- Line 268: def validate_battery_component(battery: BatteryComponentConfig) -> None:
 
 ### core/components/converter.py
 
-SHA-256: 3C020BEC48E636F047E009179DEC015E4FE099A23C739E60D49D7A0FD17C73D3
+SHA-256: 46414ECBE1DA06B07A26117B334DE1F0DD616ABDF258EBA6B4B4ED8C1AA56B1D
 - Line 33: class ConverterComponentConfig:
-- Line 109: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
-- Line 125: def validate_converter_component(converter: ConverterComponentConfig) -> None:
+- Line 110: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
+- Line 126: def validate_converter_component(converter: ConverterComponentConfig) -> None:
 
 ### core/components/config.py
 
-SHA-256: E54D62C86EEC41AD6E682FE5A4195605A2A3B4722F6CCFE6DE7BE835844D4F10
-- Line 60: class ComponentsConfig:
-- Line 78: def components_file_path(project_folder: str | Path) -> Path:
-- Line 89: def validate_components_config(cfg: ComponentsConfig) -> None:
-- Line 104: def components_to_dict(cfg: ComponentsConfig) -> Dict[str, Any]:
-- Line 112: def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
-- Line 164: def save_components(cfg: ComponentsConfig, project_folder: str | Path) -> Path:
-- Line 181: def load_components(project_folder: str | Path) -> ComponentsConfig:
+SHA-256: 7BA36043DEB0A5A869A228C421256808F84D0087A044270D5EB95BDCD0C63F19
+- Line 73: class ComponentsConfig:
+- Line 91: def components_file_path(project_folder: str | Path) -> Path:
+- Line 102: def validate_components_config(cfg: ComponentsConfig) -> None:
+- Line 117: def components_to_dict(cfg: ComponentsConfig) -> Dict[str, Any]:
+- Line 125: def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
+- Line 189: def save_components(cfg: ComponentsConfig, project_folder: str | Path) -> Path:
+- Line 206: def load_components(project_folder: str | Path) -> ComponentsConfig:
 
 ### core/simulation/battery_soc.py
 
@@ -292,7 +290,7 @@ SHA-256: A7AE54F889530F1365BA4366320AFB7007374CABDCD420DFBA116874C2C85583
 
 ### projects/dhule/components.json
 
-SHA-256: 4DF0620C4950776B0E0AEB3053F6DE3D4D2F61824ED40114CC5FF81EDD71CC39
+SHA-256: 9ED45AA2E7DFB6F0B2AAFDD8CED5033CC4ADC880AA194843AE0BE4821080F53F
 
 ## Appendix C. Independently recalculated arithmetic and verification status
 

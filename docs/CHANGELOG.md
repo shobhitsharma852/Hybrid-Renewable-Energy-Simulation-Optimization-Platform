@@ -101,5 +101,10 @@ Files: `core/components/{pv,wind,battery,converter,config}.py`,
   `docs/CALCULATION_EVIDENCE.md` are dated snapshots: their old values are kept,
   with a note that those settings were later removed.
 - The Word versions (`docs/BESS_Technical_Verification.docx`,
-  `docs/Hybrid_Engine_Calculation_Reference.docx`) were **not** regenerated; rebuild
-  them with `scripts/build_bess_document.ps1` / `scripts/build_calculation_document.ps1`.
+  `docs/Hybrid_Engine_Calculation_Reference.docx`) were rebuilt with
+  `scripts/build_bess_document.ps1` / `scripts/build_calculation_document.ps1`, which
+  also regenerate the two evidence files from the current code and projects. The
+  scripts were fixed first: they had the dates 22/26 October 2026, the header
+  "REV 1.0" and an outdated "Python could not start / no tests were run" sentence
+  hard-coded. They now use the generation date and read the revision from the
+  document. Re-run both scripts after future changes to keep the Word files current.

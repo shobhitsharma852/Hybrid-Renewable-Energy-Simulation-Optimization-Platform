@@ -3,6 +3,13 @@ $root = Split-Path $PSScriptRoot -Parent
 $docs = Join-Path $root 'docs'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $culture = [Globalization.CultureInfo]::InvariantCulture
+# Generation date from the clock and revision from the reference document itself,
+# so the evidence text and the Word header/footer stay current (they used to be
+# fixed at "26 October 2026" and "REV 1.0").
+$generatedOn = (Get-Date).ToString('d MMMM yyyy', $culture)
+$referenceText = [IO.File]::ReadAllText((Join-Path $docs 'BESS_TECHNICAL_VERIFICATION.md'))
+# Named $docRevision because $revision is used further down for the git commit ID.
+$docRevision = if ($referenceText -match 'Revision\s+(\d+(?:\.\d+)*)') { $Matches[1] } else { throw 'Revision number not found in BESS_TECHNICAL_VERIFICATION.md' }
 function Fmt($value) { return ([double]$value).ToString('0.#########',$culture) }
 function Xml([string]$value) { return [Security.SecurityElement]::Escape($value) }
 function Defaults([string]$path) {
@@ -25,7 +32,7 @@ function Display($value) {
 $evidence = [Collections.Generic.List[string]]::new()
 $evidence.Add('## Appendix A. Project configuration and worked reference design')
 $evidence.Add('')
-$evidence.Add('These settings were read from saved project configurations on 26 October 2026. They are input snapshots, not newly run results. The compact bank values below use each enabled component''s maximum configured option, which is the single-run fallback selection. They do not identify a previously optimized or saved design.')
+$evidence.Add('These settings were read from saved project configurations on '+$generatedOn+'. They are input snapshots, not newly run results. The compact bank values below use each enabled component''s maximum configured option, which is the single-run fallback selection. They do not identify a previously optimized or saved design.')
 $evidence.Add('')
 $evidence.Add('| Project | Battery enabled / max option | Nominal bank, kWh | Internal roundtrip, % | Converter max option, kW AC |')
 $evidence.Add('|---|---|---:|---:|---:|')
@@ -241,8 +248,8 @@ $entries=@{
     'word/document.xml'=$document
     'word/styles.xml'=$styles
     'word/_rels/document.xml.rels'='<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'
-    'word/header1.xml'='<?xml version="1.0" encoding="UTF-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:color w:val="8493A1"/><w:sz w:val="16"/></w:rPr><w:t>HYBRID ENGINE | BESS TECHNICAL VERIFICATION | REV 1.0</w:t></w:r></w:p></w:hdr>'
-    'word/footer1.xml'='<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="8493A1"/><w:sz w:val="16"/></w:rPr><w:t>26 October 2026 | Implementation reference | Page </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>'
+    'word/header1.xml'='<?xml version="1.0" encoding="UTF-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:color w:val="8493A1"/><w:sz w:val="16"/></w:rPr><w:t>HYBRID ENGINE | BESS TECHNICAL VERIFICATION | REV '+$docRevision+'</w:t></w:r></w:p></w:hdr>'
+    'word/footer1.xml'='<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="8493A1"/><w:sz w:val="16"/></w:rPr><w:t>'+$generatedOn+' | Implementation reference | Page </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>'
 }
 $output=Join-Path $docs 'BESS_Technical_Verification.docx'
 $stream=[IO.File]::Open($output,[IO.FileMode]::Create)

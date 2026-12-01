@@ -2,15 +2,20 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $docs = Join-Path $root 'docs'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+# Generation date is taken from the clock (it used to be fixed at 22 October 2026,
+# which mislabelled every later rebuild).
+$generatedOn = (Get-Date).ToString('d MMMM yyyy', [Globalization.CultureInfo]::InvariantCulture)
 $evidence = [System.Collections.Generic.List[string]]::new()
 $evidence.Add('# Calculation inspection evidence')
 $evidence.Add('')
-$evidence.Add('Inspection date: 22 October 2026. This appendix records source provenance, independent worked-example arithmetic and available saved-output inventory. It does not claim new engine execution or independent HOMER validation.')
+$evidence.Add('Generated: ' + $generatedOn + ' (first issued 22 October 2026). This appendix records source provenance, independent worked-example arithmetic and available saved-output inventory. It does not itself run the engine or a HOMER comparison.')
 $evidence.Add('')
 $commit = & git -C $root rev-parse HEAD
 $evidence.Add('Git HEAD: ' + $commit)
 $evidence.Add('')
-$evidence.Add('Execution limitation: the project virtual-environment Python could not start because its referenced Python313 executable returned Access denied. The default Python launcher also did not launch a runtime. No engine tests or fresh project simulations were run. Worked-example arithmetic below was independently recalculated with PowerShell/.NET.')
+# The original text here said the project Python could not start and no tests
+# were run; that described the 22 October inspection only and is no longer true.
+$evidence.Add('Scope: this file is generated from the current source code and project files. Worked-example arithmetic below is recalculated independently with PowerShell/.NET. Engine test results and the HOMER Pro comparison are recorded in docs/VALIDATION.md and docs/CHANGELOG.md.')
 $evidence.Add('')
 $r = 0.05
 $n = 20

@@ -1,12 +1,10 @@
 # Calculation inspection evidence
 
-Inspection date: 22 October 2026. Note added 1 December 2026: the configuration snapshots below still show settings that have since been removed from the engine and project files — PV `use_clearness_index_cap` / `kt_max`, wind `maintenance`, battery `string_size` and converter `parallel_with_ac_generator`. All were off or unused, so no value or result in this appendix changes; see `docs/CHANGELOG.md`.
+Generated: 1 December 2026 (first issued 22 October 2026). This appendix records source provenance, independent worked-example arithmetic and available saved-output inventory. It does not itself run the engine or a HOMER comparison.
 
-This appendix records source provenance, independent worked-example arithmetic and available saved-output inventory. It does not claim new engine execution or independent HOMER validation.
+Git HEAD: 54508be76461d7d0b7695de19b56e57f5e8cb548
 
-Git HEAD: 14fe99225ac24f4897783b039070d82f3382a258
-
-Execution limitation: the project virtual-environment Python could not start because its referenced Python313 executable returned Access denied. The default Python launcher also did not launch a runtime. No engine tests or fresh project simulations were run. Worked-example arithmetic below was independently recalculated with PowerShell/.NET.
+Scope: this file is generated from the current source code and project files. Worked-example arithmetic below is recalculated independently with PowerShell/.NET. Engine test results and the HOMER Pro comparison are recorded in docs/VALIDATION.md and docs/CHANGELOG.md.
 
 ## Independently recalculated examples
 
@@ -32,31 +30,31 @@ SHA-256 hashes identify the inspected working-tree files, including the separate
 
 ### core/components/battery.py
 
-SHA-256: 456A58A63EDD6627D9FD3F6C5690277B8D3173C1C7DC854C64B4A8A7943377C2
+SHA-256: 6C55D380BC8DC72BE80F05FB3F3FE9F0B21FFDF3BF9451C733DDB503F4ED4554
 
 - Line 32: class BatteryComponentConfig:
-- Line 251: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
-- Line 267: def validate_battery_component(battery: BatteryComponentConfig) -> None:
+- Line 252: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
+- Line 268: def validate_battery_component(battery: BatteryComponentConfig) -> None:
 
 ### core/components/config.py
 
-SHA-256: E54D62C86EEC41AD6E682FE5A4195605A2A3B4722F6CCFE6DE7BE835844D4F10
+SHA-256: 7BA36043DEB0A5A869A228C421256808F84D0087A044270D5EB95BDCD0C63F19
 
-- Line 60: class ComponentsConfig:
-- Line 78: def components_file_path(project_folder: str | Path) -> Path:
-- Line 89: def validate_components_config(cfg: ComponentsConfig) -> None:
-- Line 104: def components_to_dict(cfg: ComponentsConfig) -> Dict[str, Any]:
-- Line 112: def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
-- Line 164: def save_components(cfg: ComponentsConfig, project_folder: str | Path) -> Path:
-- Line 181: def load_components(project_folder: str | Path) -> ComponentsConfig:
+- Line 73: class ComponentsConfig:
+- Line 91: def components_file_path(project_folder: str | Path) -> Path:
+- Line 102: def validate_components_config(cfg: ComponentsConfig) -> None:
+- Line 117: def components_to_dict(cfg: ComponentsConfig) -> Dict[str, Any]:
+- Line 125: def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
+- Line 189: def save_components(cfg: ComponentsConfig, project_folder: str | Path) -> Path:
+- Line 206: def load_components(project_folder: str | Path) -> ComponentsConfig:
 
 ### core/components/converter.py
 
-SHA-256: 3C020BEC48E636F047E009179DEC015E4FE099A23C739E60D49D7A0FD17C73D3
+SHA-256: 46414ECBE1DA06B07A26117B334DE1F0DD616ABDF258EBA6B4B4ED8C1AA56B1D
 
 - Line 33: class ConverterComponentConfig:
-- Line 109: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
-- Line 125: def validate_converter_component(converter: ConverterComponentConfig) -> None:
+- Line 110: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
+- Line 126: def validate_converter_component(converter: ConverterComponentConfig) -> None:
 
 ### core/components/grid.py
 
@@ -67,7 +65,7 @@ SHA-256: E3C4DDBA97043C9BA0896EAFBD1FCD661DC51205E989902FDAF127B88C8407E1
 
 ### core/components/pv.py
 
-SHA-256: CE3784F60338951B4A6DC207C45A6D6419EDB3BAB4C9DCD23A4A1610E0FCD25C
+SHA-256: DD78D473C5601276A68845D4316E83B3F25422DF0990697D6A9E82DB3ACF4D2B
 
 - Line 33: class PVMPPTSettings:
 - Line 63: class PVOrientationSettings:
@@ -81,18 +79,16 @@ SHA-256: CE3784F60338951B4A6DC207C45A6D6419EDB3BAB4C9DCD23A4A1610E0FCD25C
 
 ### core/components/wind.py
 
-SHA-256: B864BDD41B84024402E9B5B0322F74F6A477FD4A5AED107079B49D4FE53E3928
+SHA-256: 1EF6775155E031D67C46AF4AA791FBE74F66451829AAB88B657AC0E150C0409C
 
 - Line 33: class WindPowerCurveSettings:
 - Line 69: class WindLossSettings:
-- Line 89: class WindMaintenanceSettings:
-- Line 105: class WindComponentConfig:
-- Line 160: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
-- Line 172: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
-- Line 184: def validate_wind_power_curve_settings(power_curve: WindPowerCurveSettings) -> None:
-- Line 209: def validate_wind_loss_settings(losses: WindLossSettings) -> None:
-- Line 228: def validate_wind_maintenance_settings(_maintenance: WindMaintenanceSettings) -> None:
-- Line 239: def validate_wind_component(wind: WindComponentConfig) -> None:
+- Line 101: class WindComponentConfig:
+- Line 155: def _validate_non_negative_float_list(values: list[float], name: str) -> None:
+- Line 167: def _validate_non_negative_int_list(values: list[int], name: str) -> None:
+- Line 179: def validate_wind_power_curve_settings(power_curve: WindPowerCurveSettings) -> None:
+- Line 204: def validate_wind_loss_settings(losses: WindLossSettings) -> None:
+- Line 223: def validate_wind_component(wind: WindComponentConfig) -> None:
 
 ### core/controller/__init__.py
 
@@ -284,7 +280,7 @@ SHA-256: 917352B2CC4922DA9FDE029F7BD5A66D95E7AF43BEEED9E4B3028B7E077EBD2D
 
 ### core/resources.py
 
-SHA-256: B3D2487237D7BB115A2F3E89C241D26BAB7B38C37AA0B25296D57B83C0676411
+SHA-256: 8A5CBA9FFE4D50D995DFF9673FEE8713E87A7811C4C5D98BA1E1FC9941EAEFBC
 
 - Line 23: class ResourceSummary:
 - Line 32: def project_inputs_dir(project_folder: str | Path) -> Path:
@@ -382,7 +378,7 @@ SHA-256: D4AB80F878AB091517D6E0C789B7AAE7CDDD257DF317C166D37193933AAE02AD
 
 ### core/simulation/pv_model.py
 
-SHA-256: FD425B6F784D4E8A5BC7FE0A302AFEB0FDE492A404F729DD28FB86A49C2296E6
+SHA-256: 0C06432BB2B643B7B5F19E03537FCCCEE767BF9B73341A5778888328C619BE77
 
 - Line 55: class PVPowerResult:
 - Line 73: def _safe_float(value: Any, default: float = 0.0) -> float:
@@ -409,7 +405,7 @@ SHA-256: FD425B6F784D4E8A5BC7FE0A302AFEB0FDE492A404F729DD28FB86A49C2296E6
 - Line 547: def compute_pv_power_output(
 - Line 587: def compute_pv_power_for_timestep(
 - Line 668: def compute_pv_power_from_resource_row(
-- Line 759: def simulate_pv_timeseries(
+- Line 747: def simulate_pv_timeseries(
 
 ### core/simulation/results.py
 
@@ -528,7 +524,7 @@ Configuration snapshot: project.json; SHA-256 C4E4FC7178C079A3D5F6332A1AB44E1C19
 }
 ```
 
-Configuration snapshot: components.json; SHA-256 A8F2371195F30DBC96F72B226792647E49EE9607DD63401F026A48D49A148027
+Configuration snapshot: components.json; SHA-256 914B9CEB2E524B930BC9AD425C2AD9B8C726C4DFD2A26C92CBF7A83F046B515C
 
 ```json
 {
@@ -570,9 +566,7 @@ Configuration snapshot: components.json; SHA-256 A8F2371195F30DBC96F72B226792647
       "use_default_slope": false,
       "panel_slope_deg": 15.0,
       "use_default_azimuth": false,
-      "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": false,
-      "kt_max": 0.82
+      "panel_azimuth_deg": 0.0
     },
     "temperature": {
       "enabled": true,
@@ -652,9 +646,6 @@ Configuration snapshot: components.json; SHA-256 A8F2371195F30DBC96F72B226792647
       "wake_effects_losses_pct": 0.0,
       "electrical_losses_pct": 0.0,
       "curtailment_losses_pct": 0.0
-    },
-    "maintenance": {
-      "enabled": false
     }
   },
   "battery": {
@@ -675,7 +666,6 @@ Configuration snapshot: components.json; SHA-256 A8F2371195F30DBC96F72B226792647
     "roundtrip_efficiency_pct": 90.0,
     "max_charge_current_a": 1670.0,
     "max_discharge_current_a": 5000.0,
-    "string_size": 1,
     "initial_state_of_charge_pct": 50.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
@@ -711,8 +701,7 @@ Configuration snapshot: components.json; SHA-256 A8F2371195F30DBC96F72B226792647
     "inverter_lifetime_years": 15,
     "inverter_efficiency_pct": 95.0,
     "rectifier_relative_capacity_pct": 100.0,
-    "rectifier_efficiency_pct": 95.0,
-    "parallel_with_ac_generator": false
+    "rectifier_efficiency_pct": 95.0
   },
   "grid": {
     "enabled": true,
@@ -1485,7 +1474,7 @@ Configuration snapshot: project.json; SHA-256 A3A87728A319430CA78C3C243B6DD945A3
 }
 ```
 
-Configuration snapshot: components.json; SHA-256 7F864BFD07AF19FF166969481019FC4452D5D1E8C2AB488EEB325870410FE57C
+Configuration snapshot: components.json; SHA-256 CE8E6C81FEB6090C947C57EBB87B1C425D503EC89DE5160B4962011C70FC855A
 
 ```json
 {
@@ -1527,9 +1516,7 @@ Configuration snapshot: components.json; SHA-256 7F864BFD07AF19FF166969481019FC4
       "use_default_slope": false,
       "panel_slope_deg": 20.0,
       "use_default_azimuth": false,
-      "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": false,
-      "kt_max": 0.82
+      "panel_azimuth_deg": 0.0
     },
     "temperature": {
       "enabled": true,
@@ -1609,9 +1596,6 @@ Configuration snapshot: components.json; SHA-256 7F864BFD07AF19FF166969481019FC4
       "wake_effects_losses_pct": 0.0,
       "electrical_losses_pct": 0.0,
       "curtailment_losses_pct": 0.0
-    },
-    "maintenance": {
-      "enabled": false
     }
   },
   "battery": {
@@ -1632,7 +1616,6 @@ Configuration snapshot: components.json; SHA-256 7F864BFD07AF19FF166969481019FC4
     "roundtrip_efficiency_pct": 90.0,
     "max_charge_current_a": 1670.0,
     "max_discharge_current_a": 5000.0,
-    "string_size": 1,
     "initial_state_of_charge_pct": 50.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
@@ -1669,8 +1652,7 @@ Configuration snapshot: components.json; SHA-256 7F864BFD07AF19FF166969481019FC4
     "inverter_lifetime_years": 15,
     "inverter_efficiency_pct": 95.0,
     "rectifier_relative_capacity_pct": 100.0,
-    "rectifier_efficiency_pct": 95.0,
-    "parallel_with_ac_generator": false
+    "rectifier_efficiency_pct": 95.0
   },
   "grid": {
     "enabled": true,
@@ -2553,7 +2535,7 @@ Configuration snapshot: project.json; SHA-256 A7AE54F889530F1365BA4366320AFB7007
 }
 ```
 
-Configuration snapshot: components.json; SHA-256 4DF0620C4950776B0E0AEB3053F6DE3D4D2F61824ED40114CC5FF81EDD71CC39
+Configuration snapshot: components.json; SHA-256 9ED45AA2E7DFB6F0B2AAFDD8CED5033CC4ADC880AA194843AE0BE4821080F53F
 
 ```json
 {
@@ -2594,9 +2576,7 @@ Configuration snapshot: components.json; SHA-256 4DF0620C4950776B0E0AEB3053F6DE3
       "use_default_slope": false,
       "panel_slope_deg": 21.0,
       "use_default_azimuth": false,
-      "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": false,
-      "kt_max": 0.82
+      "panel_azimuth_deg": 0.0
     },
     "temperature": {
       "enabled": true,
@@ -2674,9 +2654,6 @@ Configuration snapshot: components.json; SHA-256 4DF0620C4950776B0E0AEB3053F6DE3
       "wake_effects_losses_pct": 0.0,
       "electrical_losses_pct": 0.0,
       "curtailment_losses_pct": 0.0
-    },
-    "maintenance": {
-      "enabled": false
     }
   },
   "battery": {
@@ -2696,7 +2673,6 @@ Configuration snapshot: components.json; SHA-256 4DF0620C4950776B0E0AEB3053F6DE3
     "roundtrip_efficiency_pct": 90.0,
     "max_charge_current_a": 1670.0,
     "max_discharge_current_a": 5000.0,
-    "string_size": 1,
     "initial_state_of_charge_pct": 50.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
@@ -2733,8 +2709,7 @@ Configuration snapshot: components.json; SHA-256 4DF0620C4950776B0E0AEB3053F6DE3
     "inverter_lifetime_years": 15,
     "inverter_efficiency_pct": 95.0,
     "rectifier_relative_capacity_pct": 100.0,
-    "rectifier_efficiency_pct": 95.0,
-    "parallel_with_ac_generator": false
+    "rectifier_efficiency_pct": 95.0
   },
   "grid": {
     "enabled": true,
@@ -3620,7 +3595,7 @@ Configuration snapshot: project.json; SHA-256 FA40C055D9C8BA89FA22A71232787EDF85
 }
 ```
 
-Configuration snapshot: components.json; SHA-256 976978EC411F554C54269BDFF0BBF99B76C4B443D1BF7D184D99C448806B63C9
+Configuration snapshot: components.json; SHA-256 95F534740C68616414640BDAF3AE64F8142564DCBCE35A5FB095D94BFA321DF2
 
 ```json
 {
@@ -3658,9 +3633,7 @@ Configuration snapshot: components.json; SHA-256 976978EC411F554C54269BDFF0BBF99
       "use_default_slope": false,
       "panel_slope_deg": 21.0,
       "use_default_azimuth": false,
-      "panel_azimuth_deg": 0.0,
-      "use_clearness_index_cap": false,
-      "kt_max": 0.82
+      "panel_azimuth_deg": 0.0
     },
     "temperature": {
       "enabled": true,
@@ -3735,9 +3708,6 @@ Configuration snapshot: components.json; SHA-256 976978EC411F554C54269BDFF0BBF99
       "wake_effects_losses_pct": 0.0,
       "electrical_losses_pct": 0.0,
       "curtailment_losses_pct": 0.0
-    },
-    "maintenance": {
-      "enabled": false
     }
   },
   "battery": {
@@ -3754,7 +3724,6 @@ Configuration snapshot: components.json; SHA-256 976978EC411F554C54269BDFF0BBF99
     "roundtrip_efficiency_pct": 90.0,
     "max_charge_current_a": 1670.0,
     "max_discharge_current_a": 5000.0,
-    "string_size": 1,
     "initial_state_of_charge_pct": 50.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
@@ -3788,8 +3757,7 @@ Configuration snapshot: components.json; SHA-256 976978EC411F554C54269BDFF0BBF99
     "inverter_lifetime_years": 15,
     "inverter_efficiency_pct": 95.0,
     "rectifier_relative_capacity_pct": 100.0,
-    "rectifier_efficiency_pct": 95.0,
-    "parallel_with_ac_generator": false
+    "rectifier_efficiency_pct": 95.0
   },
   "grid": {
     "enabled": true,
@@ -4688,7 +4656,7 @@ Configuration snapshot: project.json; SHA-256 EC5B9467E0F15F28E668C079169EA07361
 }
 ```
 
-Configuration snapshot: components.json; SHA-256 537F2BFB4ADE076F80125916BB84747440567DE1C3F1C7E9AF39BA0CA9CB58D4
+Configuration snapshot: components.json; SHA-256 610A248C29439063BA4E0F6563CB56A5608636030CC712F6267D3794AE505946
 
 ```json
 {
@@ -4728,9 +4696,7 @@ Configuration snapshot: components.json; SHA-256 537F2BFB4ADE076F80125916BB84747
       "use_default_slope": true,
       "panel_slope_deg": null,
       "use_default_azimuth": true,
-      "panel_azimuth_deg": null,
-      "use_clearness_index_cap": false,
-      "kt_max": 0.82
+      "panel_azimuth_deg": null
     },
     "temperature": {
       "enabled": true,
@@ -4825,9 +4791,6 @@ Configuration snapshot: components.json; SHA-256 537F2BFB4ADE076F80125916BB84747
       "wake_effects_losses_pct": 0.0,
       "electrical_losses_pct": 0.0,
       "curtailment_losses_pct": 0.0
-    },
-    "maintenance": {
-      "enabled": false
     }
   },
   "battery": {
@@ -4847,7 +4810,6 @@ Configuration snapshot: components.json; SHA-256 537F2BFB4ADE076F80125916BB84747
     "roundtrip_efficiency_pct": 90.0,
     "max_charge_current_a": 1670.0,
     "max_discharge_current_a": 5000.0,
-    "string_size": 1,
     "initial_state_of_charge_pct": 100.0,
     "minimum_state_of_charge_pct": 20.0,
     "throughput_kwh": 3000000.0,
@@ -4883,8 +4845,7 @@ Configuration snapshot: components.json; SHA-256 537F2BFB4ADE076F80125916BB84747
     "inverter_lifetime_years": 15,
     "inverter_efficiency_pct": 95.0,
     "rectifier_relative_capacity_pct": 100.0,
-    "rectifier_efficiency_pct": 95.0,
-    "parallel_with_ac_generator": false
+    "rectifier_efficiency_pct": 95.0
   },
   "grid": {
     "enabled": true,
