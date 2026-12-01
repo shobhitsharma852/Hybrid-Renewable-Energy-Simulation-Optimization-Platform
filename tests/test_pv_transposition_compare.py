@@ -98,17 +98,9 @@ def main():
         ts = pd.Timestamp(row["timestamp"])
         month_idx = ts.month - 1
 
-        # --- Effective GHI (with clearness-index cap, same as production code) ---
-        if (
-            pv_config.orientation.use_clearness_index_cap
-            and "clearness_index" in row.index
-            and "g0_w_m2" in row.index
-        ):
-            kt  = float(row["clearness_index"])
-            g0  = float(row["g0_w_m2"])
-            ghi_w_m2 = min(kt, float(pv_config.orientation.kt_max)) * g0
-        else:
-            ghi_w_m2 = float(row.get("ghi", 0.0))
+        # --- Effective GHI: raw GHI, same as production code (the optional
+        # clearness-index cap was removed on 1 December 2026) ---
+        ghi_w_m2 = float(row.get("ghi", 0.0))
 
         temp_c = float(row.get("temperature", 25.0))
         noct   = pv_config.temperature.nominal_operating_cell_temp_c

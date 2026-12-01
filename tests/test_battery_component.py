@@ -21,7 +21,6 @@ def make_valid_battery() -> BatteryComponentConfig:
         roundtrip_efficiency_pct=90.0,
         max_charge_current_a=1670.0,
         max_discharge_current_a=5000.0,
-        string_size=1,
         initial_state_of_charge_pct=100.0,
         minimum_state_of_charge_pct=20.0,
         throughput_kwh=3_000_000.0,
@@ -130,14 +129,6 @@ def test_validate_battery_component_fails_if_max_discharge_current_invalid():
     battery = BatteryComponentConfig(**{**battery.__dict__, "max_discharge_current_a": 0.0})
 
     with pytest.raises(ValueError, match="Battery max_discharge_current_a must be > 0"):
-        validate_battery_component(battery)
-
-
-def test_validate_battery_component_fails_if_string_size_invalid():
-    battery = make_valid_battery()
-    battery = BatteryComponentConfig(**{**battery.__dict__, "string_size": 0})
-
-    with pytest.raises(ValueError, match="Battery string_size must be > 0"):
         validate_battery_component(battery)
 
 

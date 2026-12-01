@@ -5,7 +5,6 @@ from dashboard.ui.formatting import formatted_number_input
 from core.components.wind import (
     WindComponentConfig,
     WindLossSettings,
-    WindMaintenanceSettings,
     WindPowerCurveSettings,
     validate_wind_component,
 )
@@ -14,7 +13,6 @@ from core.components.wind import (
 DEFAULT_WIND = WindComponentConfig()
 DEFAULT_LOSSES = DEFAULT_WIND.losses
 DEFAULT_POWER_CURVE = DEFAULT_WIND.power_curve
-DEFAULT_MAINTENANCE = DEFAULT_WIND.maintenance
 
 
 def _parse_int_list(text: str) -> list[int]:
@@ -301,12 +299,9 @@ def render_wind_component_panel(currency_symbol: str = "₹") -> None:
                 key="ui_wind_curtailment_losses_pct",
             )
 
-    with st.expander("Maintenance", expanded=False):
-        maintenance_enabled = st.checkbox(
-            "Enable Maintenance Schedule",
-            value=st.session_state.get("ui_wind_maintenance_enabled", DEFAULT_MAINTENANCE.enabled),
-            key="ui_wind_maintenance_enabled",
-        )
+    # (The "Maintenance" box — an unused on/off flag — was removed on
+    # 1 December 2026. Model downtime with Availability Losses and routine cost
+    # with O&M Cost per Turbine.)
 
     st.divider()
 
@@ -333,8 +328,6 @@ def render_wind_component_panel(currency_symbol: str = "₹") -> None:
                 curtailment_losses_pct=curtailment_losses,
             )
 
-            maintenance = WindMaintenanceSettings(enabled=maintenance_enabled)
-
             wind = WindComponentConfig(
                 enabled=enabled,
                 use_search_space=use_search_space,
@@ -350,7 +343,6 @@ def render_wind_component_panel(currency_symbol: str = "₹") -> None:
                 bus=bus,
                 power_curve=power_curve,
                 losses=losses,
-                maintenance=maintenance,
             )
 
             validate_wind_component(wind)
@@ -385,7 +377,6 @@ def build_wind_component_from_state(
     wake_effects_losses_pct: float,
     electrical_losses_pct: float,
     curtailment_losses_pct: float,
-    maintenance_enabled: bool,
 ) -> WindComponentConfig:
     quantity_options = _parse_int_list(quantity_options_text)
     wind_speed_points = _parse_float_list(wind_speed_text)
@@ -408,8 +399,6 @@ def build_wind_component_from_state(
         curtailment_losses_pct=curtailment_losses_pct,
     )
 
-    maintenance = WindMaintenanceSettings(enabled=maintenance_enabled)
-
     return WindComponentConfig(
         enabled=enabled,
         use_search_space=use_search_space,
@@ -425,5 +414,4 @@ def build_wind_component_from_state(
         bus=bus,
         power_curve=power_curve,
         losses=losses,
-        maintenance=maintenance,
     )

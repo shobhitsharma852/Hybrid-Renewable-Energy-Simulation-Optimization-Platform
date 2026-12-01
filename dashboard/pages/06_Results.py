@@ -1092,7 +1092,6 @@ with tab_bat:
     avg_load_kw   = load_kwh / 8760.0
 
     initial_soc   = float(getattr(components_cfg.battery, "initial_state_of_charge_pct", 50)) if components_cfg else 50.0
-    string_size   = int(getattr(components_cfg.battery,   "string_size",                   1)) if components_cfg else 1
     bus_voltage_v = float(getattr(components_cfg.battery, "nominal_voltage_v",           600)) if components_cfg else 600.0
     repl_per_str  = float(getattr(components_cfg.battery, "replacement_cost_per_string",   0)) if components_cfg else 0.0
     # Inverter efficiency factor used in HOMER's wear-cost formula (cost per kWh delivered to AC bus)
@@ -1111,7 +1110,6 @@ with tab_bat:
     with t1:
         _metric_table([
             ("Batteries",           str(bat_qty),              "qty."),
-            ("String Size",         str(string_size),          "batteries"),
             ("Strings in Parallel", str(bat_qty),              "strings"),
             ("Bus Voltage",         _fmt(bus_voltage_v),       "V"),
             ("Nominal Cap.",        _fmt(nominal_cap),         "kWh"),

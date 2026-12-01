@@ -98,8 +98,9 @@ class ConverterComponentConfig:
     # AC -> DC efficiency (%)
     rectifier_efficiency_pct: float = 95.0
 
-    # Whether converter can operate in parallel with AC generator
-    parallel_with_ac_generator: bool = False
+    # (parallel_with_ac_generator was removed on 1 December 2026: the model has no
+    # generator component, so it could never apply. Old files with it load;
+    # config.py drops it.)
 
 
 # ============================================================

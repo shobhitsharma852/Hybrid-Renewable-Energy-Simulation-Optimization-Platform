@@ -11,6 +11,7 @@ from core.components.converter import ConverterComponentConfig
 from core.components.grid import GridComponentConfig
 from core.components.pv import PVComponentConfig
 from core.components.wind import WindComponentConfig
+from dashboard.ui.feature_flags import SHOW_PV_MPPT_UI, SHOW_PV_TRACKING_OPTIONS
 
 
 State = MutableMapping[str, Any]
@@ -176,8 +177,6 @@ def write_component_to_ui(state: State, selected_component: str, component_data:
         _set_ui(state, "pv_panel_slope_deg", orientation["panel_slope_deg"] if orientation["panel_slope_deg"] is not None else 0.0, force)
         _set_ui(state, "pv_use_default_azimuth", orientation["use_default_azimuth"], force)
         _set_ui(state, "pv_panel_azimuth_deg", orientation["panel_azimuth_deg"] if orientation["panel_azimuth_deg"] is not None else 0.0, force)
-        _set_ui(state, "pv_use_clearness_index_cap", orientation.get("use_clearness_index_cap", False), force)
-        _set_ui(state, "pv_kt_max", orientation.get("kt_max", 0.82), force)
 
         temperature = pv["temperature"]
         _set_ui(state, "pv_temperature_enabled", temperature["enabled"], force)
@@ -216,9 +215,6 @@ def write_component_to_ui(state: State, selected_component: str, component_data:
         _set_ui(state, "wind_wake_effects_losses_pct", losses["wake_effects_losses_pct"], force)
         _set_ui(state, "wind_electrical_losses_pct", losses["electrical_losses_pct"], force)
         _set_ui(state, "wind_curtailment_losses_pct", losses["curtailment_losses_pct"], force)
-
-        maintenance = wind["maintenance"]
-        _set_ui(state, "wind_maintenance_enabled", maintenance["enabled"], force)
         return
 
     if selected_component == "Battery":
@@ -235,7 +231,6 @@ def write_component_to_ui(state: State, selected_component: str, component_data:
         _set_ui(state, "battery_roundtrip_efficiency_pct", battery["roundtrip_efficiency_pct"], force)
         _set_ui(state, "battery_max_charge_current_a", battery["max_charge_current_a"], force)
         _set_ui(state, "battery_max_discharge_current_a", battery["max_discharge_current_a"], force)
-        _set_ui(state, "battery_string_size", battery["string_size"], force)
         _set_ui(state, "battery_initial_state_of_charge_pct", battery["initial_state_of_charge_pct"], force)
         _set_ui(state, "battery_minimum_state_of_charge_pct", battery["minimum_state_of_charge_pct"], force)
         _set_ui(state, "battery_throughput_kwh", battery["throughput_kwh"], force)
@@ -263,7 +258,6 @@ def write_component_to_ui(state: State, selected_component: str, component_data:
         _set_ui(state, "converter_inverter_efficiency_pct", converter["inverter_efficiency_pct"], force)
         _set_ui(state, "converter_rectifier_relative_capacity_pct", converter["rectifier_relative_capacity_pct"], force)
         _set_ui(state, "converter_rectifier_efficiency_pct", converter["rectifier_efficiency_pct"], force)
-        _set_ui(state, "converter_parallel_with_ac_generator", converter["parallel_with_ac_generator"], force)
         return
 
     if selected_component == "Grid":
@@ -315,6 +309,32 @@ def parse_float_list(text: str) -> list[float]:
     return values
 
 
+def _pv_mppt_from_state(state: State) -> dict:
+    """MPPT block for saving. While the MPPT box is hidden (SHOW_PV_MPPT_UI is
+    False) its widgets are not drawn, so Streamlit may have dropped their values;
+    save the PVMPPTSettings defaults instead of reading missing keys."""
+    if not SHOW_PV_MPPT_UI:
+        return asdict(PVComponentConfig().mppt)
+    return {
+        "enabled": bool(_read_ui(state, "pv_mppt_enabled")),
+        "lifetime_years": int(_read_ui(state, "pv_mppt_lifetime_years")),
+        "sizing_mode": str(_read_ui(state, "pv_mppt_sizing_mode")),
+        "pv_to_conv_ratio_options": parse_float_list(_read_ui(state, "pv_pv_to_conv_ratio_options_text")),
+        "capacity_kw_options": parse_float_list(_read_ui(state, "pv_mppt_capacity_kw_options_text")),
+        "efficiency_pct": float(_read_ui(state, "pv_mppt_efficiency_pct")),
+        "use_efficiency_table": bool(_read_ui(state, "pv_use_efficiency_table")),
+    }
+
+
+def _pv_tracking_from_state(state: State) -> str:
+    """Tracking value for saving. While SHOW_PV_TRACKING_OPTIONS is False only
+    fixed panels are offered (the PV model does not implement tracking), so
+    always save "no_tracking"."""
+    if not SHOW_PV_TRACKING_OPTIONS:
+        return "no_tracking"
+    return str(_read_ui(state, "pv_tracking_system"))
+
+
 def build_pv_from_state(state: State) -> dict:
     return {
         "enabled": bool(_read_ui(state, "pv_enabled")),
@@ -329,25 +349,16 @@ def build_pv_from_state(state: State) -> dict:
         "lifetime_years": int(_read_ui(state, "pv_lifetime_years")),
         "derating_factor": float(_read_ui(state, "pv_derating_factor")),
         "bus": str(_read_ui(state, "pv_bus")),
-        "mppt": {
-            "enabled": bool(_read_ui(state, "pv_mppt_enabled")),
-            "lifetime_years": int(_read_ui(state, "pv_mppt_lifetime_years")),
-            "sizing_mode": str(_read_ui(state, "pv_mppt_sizing_mode")),
-            "pv_to_conv_ratio_options": parse_float_list(_read_ui(state, "pv_pv_to_conv_ratio_options_text")),
-            "capacity_kw_options": parse_float_list(_read_ui(state, "pv_mppt_capacity_kw_options_text")),
-            "efficiency_pct": float(_read_ui(state, "pv_mppt_efficiency_pct")),
-            "use_efficiency_table": bool(_read_ui(state, "pv_use_efficiency_table")),
-        },
+        # MPPT and tracking go through helpers that respect the feature flags.
+        "mppt": _pv_mppt_from_state(state),
         "orientation": {
             "enabled": bool(_read_ui(state, "pv_orientation_enabled")),
             "ground_reflectance_pct": float(_read_ui(state, "pv_ground_reflectance_pct")),
-            "tracking_system": str(_read_ui(state, "pv_tracking_system")),
+            "tracking_system": _pv_tracking_from_state(state),
             "use_default_slope": bool(_read_ui(state, "pv_use_default_slope")),
             "panel_slope_deg": None if bool(_read_ui(state, "pv_use_default_slope")) else float(_read_ui(state, "pv_panel_slope_deg")),
             "use_default_azimuth": bool(_read_ui(state, "pv_use_default_azimuth")),
             "panel_azimuth_deg": None if bool(_read_ui(state, "pv_use_default_azimuth")) else float(_read_ui(state, "pv_panel_azimuth_deg")),
-            "use_clearness_index_cap": bool(_read_ui(state, "pv_use_clearness_index_cap")),
-            "kt_max": float(_read_ui(state, "pv_kt_max")),
         },
         "temperature": {
             "enabled": bool(_read_ui(state, "pv_temperature_enabled")),
@@ -390,9 +401,6 @@ def build_wind_from_state(state: State) -> dict:
             "electrical_losses_pct": float(_read_ui(state, "wind_electrical_losses_pct")),
             "curtailment_losses_pct": float(_read_ui(state, "wind_curtailment_losses_pct")),
         },
-        "maintenance": {
-            "enabled": bool(_read_ui(state, "wind_maintenance_enabled")),
-        },
     }
 
 
@@ -410,7 +418,6 @@ def build_battery_from_state(state: State) -> dict:
         "roundtrip_efficiency_pct": float(_read_ui(state, "battery_roundtrip_efficiency_pct")),
         "max_charge_current_a": float(_read_ui(state, "battery_max_charge_current_a")),
         "max_discharge_current_a": float(_read_ui(state, "battery_max_discharge_current_a")),
-        "string_size": int(_read_ui(state, "battery_string_size")),
         "initial_state_of_charge_pct": float(_read_ui(state, "battery_initial_state_of_charge_pct")),
         "minimum_state_of_charge_pct": float(_read_ui(state, "battery_minimum_state_of_charge_pct")),
         "throughput_kwh": float(_read_ui(state, "battery_throughput_kwh")),
@@ -443,7 +450,6 @@ def build_converter_from_state(state: State) -> dict:
         "inverter_efficiency_pct": float(_read_ui(state, "converter_inverter_efficiency_pct")),
         "rectifier_relative_capacity_pct": float(_read_ui(state, "converter_rectifier_relative_capacity_pct")),
         "rectifier_efficiency_pct": float(_read_ui(state, "converter_rectifier_efficiency_pct")),
-        "parallel_with_ac_generator": bool(_read_ui(state, "converter_parallel_with_ac_generator")),
     }
 
 

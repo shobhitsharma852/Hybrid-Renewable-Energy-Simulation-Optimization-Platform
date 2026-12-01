@@ -177,7 +177,6 @@ def test_wind_sync_uses_new_loss_keys():
             "ui_wind_wake_effects_losses_pct": 5.0,
             "ui_wind_electrical_losses_pct": 6.0,
             "ui_wind_curtailment_losses_pct": 7.0,
-            "ui_wind_maintenance_enabled": True,
         }
     )
 

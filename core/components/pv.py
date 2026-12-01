@@ -89,13 +89,13 @@ class PVOrientationSettings:
     use_default_azimuth: bool = True
     panel_azimuth_deg: float | None = None
 
-    # Optional clearness index cap — NOT HOMER behaviour, keep off to match HOMER:
-    # Kt = GHI / G0 (cached resource columns) is capped at kt_max and effective
-    # GHI = Kt_capped × G0, lowering every hour above kt_max. HOMER itself only
-    # replaces kT > 1 with 0.75, which the PV model always applies regardless.
-    # Requires project lat/lon to be passed into SimulationInputs.
-    use_clearness_index_cap: bool = False
-    kt_max: float = 0.82
+    # Note: the optional clearness-index cap (use_clearness_index_cap / kt_max,
+    # default 0.82) was removed on 1 December 2026. It was a workaround for PV
+    # coming out above HOMER; the real causes (day numbering, equation of time,
+    # cell temperature, kT > 1 handling) are fixed in pv_model.py and PV now
+    # matches HOMER with no cap. The HOMER rule — kT > 1 is replaced by 0.75 —
+    # is always applied in compute_poa_from_ghi. Old components.json files that
+    # still contain the two keys load normally; config.py drops them.
 
 
 @dataclass(frozen=True)

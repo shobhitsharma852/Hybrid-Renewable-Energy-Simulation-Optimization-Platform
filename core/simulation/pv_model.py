@@ -680,9 +680,9 @@ def compute_pv_power_from_resource_row(
 
     Irradiance pipeline:
     1. Use measured POA directly when a POA column is present.
-    2. Otherwise apply the optional clearness-index cap to raw GHI.
-    3. Convert GHI to plane-of-array irradiance using Erbs + HDKR when
-       location and timestamp data are available.
+    2. Otherwise convert GHI to plane-of-array irradiance using Erbs + HDKR
+       when location and timestamp data are available (HOMER's kT > 1 → 0.75
+       reset is applied inside compute_poa_from_ghi).
     """
     ambient_temperature_c = _extract_ambient_temperature_from_row(resource_row)
     orientation = pv_config.orientation
@@ -704,22 +704,10 @@ def compute_pv_power_from_resource_row(
             default=0.0,
         )
     else:
-        use_kt = (
-            orientation.use_clearness_index_cap
-            and "clearness_index" in resource_row.index
-            and "g0_w_m2" in resource_row.index
-        )
-
-        if use_kt:
-            # Optional legacy adjustment, not HOMER behaviour: it lowers GHI in
-            # every hour with cached kT above kt_max. HOMER only resets kT > 1,
-            # which compute_poa_from_ghi always does.
-            kt = _safe_float(resource_row["clearness_index"], default=0.0)
-            g0 = _safe_float(resource_row["g0_w_m2"], default=0.0)
-            kt_cap = float(orientation.kt_max)
-            effective_ghi_w_m2 = min(kt, kt_cap) * g0
-        else:
-            effective_ghi_w_m2 = _extract_irradiance_from_row(resource_row)
+        # Raw GHI from the weather file. (The optional clearness-index cap that
+        # used to lower GHI here was removed; HOMER's kT > 1 reset is applied
+        # in compute_poa_from_ghi.)
+        effective_ghi_w_m2 = _extract_irradiance_from_row(resource_row)
 
         if (
             latitude_deg is not None

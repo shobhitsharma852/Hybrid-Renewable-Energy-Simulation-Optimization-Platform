@@ -23,7 +23,6 @@ def make_valid_converter() -> ConverterComponentConfig:
         inverter_efficiency_pct=95.0,
         rectifier_relative_capacity_pct=100.0,
         rectifier_efficiency_pct=95.0,
-        parallel_with_ac_generator=False,
     )
 
 

@@ -382,19 +382,20 @@ The integration interval is clipped to sunrise and sunset hour angles. This prev
 K_t = GHI / G0_bar
 ```
 
-Optional artifact cap:
+Physically impossible values (HOMER Pro rule, always applied while the sun is above the horizon):
 
 ```text
-K_t,effective = min(K_t, K_t,max)
-GHI_effective = K_t,effective * G0_bar
+if K_t > 1:
+    K_t = 0.75
+    GHI_effective = 0.75 * G0_bar
 ```
-
-Default configurable cap: `K_t,max = 0.82`.
 
 Purpose:
 
-- Detect or limit physically suspicious GHI values near sunrise/sunset.
-- Prevent exaggerated beam decomposition and tilted-plane gain.
+- Replace physically impossible GHI values (more than the extraterrestrial limit), which occur mostly near sunrise and sunset, exactly as HOMER Pro does.
+- Prevent exaggerated beam decomposition and tilted-plane gain from those hours.
+
+Note: an earlier optional cap, `K_t,effective = min(K_t, 0.82)`, was removed on 1 December 2026. It had been compensating for solar-geometry differences from HOMER (day numbering and equation of time); once those were fixed, PV matched HOMER without it (−0.04% annual, 6.8 kW hourly RMSE at Dhule).
 
 ### 6.6 Erbs decomposition
 
@@ -643,7 +644,7 @@ The same physical inverter/rectifier capacity is shared by all conversion paths 
 - No part-load efficiency curve.
 - No reactive power.
 - No voltage-dependent behavior.
-- “Parallel with AC generator” is stored but not operationally modeled.
+- There is no generator component; the former “Parallel with AC generator” option (never modelled) was removed on 1 December 2026.
 
 ---
 

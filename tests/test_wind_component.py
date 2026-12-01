@@ -3,7 +3,6 @@ import pytest
 from core.components.wind import (
     WindPowerCurveSettings,
     WindLossSettings,
-    WindMaintenanceSettings,
     WindComponentConfig,
     validate_wind_component,
 )
@@ -47,9 +46,6 @@ def make_valid_wind() -> WindComponentConfig:
             wake_effects_losses_pct=0.0,
             electrical_losses_pct=0.0,
             curtailment_losses_pct=0.0,
-        ),
-        maintenance=WindMaintenanceSettings(
-            enabled=False,
         ),
     )
 

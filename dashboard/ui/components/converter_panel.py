@@ -187,14 +187,8 @@ def render_converter_component_panel(currency_symbol: str = "₹") -> None:
             key="ui_converter_rectifier_efficiency_pct",
         )
 
-    parallel_with_ac_generator = st.checkbox(
-        "Parallel with AC Generator",
-        value=st.session_state.get(
-            "converter_parallel_with_ac_generator",
-            DEFAULT_CONVERTER.parallel_with_ac_generator,
-        ),
-        key="ui_converter_parallel_with_ac_generator",
-    )
+    # ("Parallel with AC Generator" was removed on 1 December 2026 — the model
+    # has no generator component.)
 
     st.divider()
 
@@ -218,7 +212,6 @@ def render_converter_component_panel(currency_symbol: str = "₹") -> None:
                 inverter_efficiency_pct=float(inverter_efficiency_pct),
                 rectifier_relative_capacity_pct=float(rectifier_relative_capacity_pct),
                 rectifier_efficiency_pct=float(rectifier_efficiency_pct),
-                parallel_with_ac_generator=parallel_with_ac_generator,
             )
 
             validate_converter_component(converter)
@@ -244,7 +237,6 @@ def build_converter_component_from_state(
     inverter_efficiency_pct: float,
     rectifier_relative_capacity_pct: float,
     rectifier_efficiency_pct: float,
-    parallel_with_ac_generator: bool,
 ) -> ConverterComponentConfig:
     capacity_kw_options = _parse_float_list(capacity_kw_options_text)
 
@@ -260,5 +252,4 @@ def build_converter_component_from_state(
         inverter_efficiency_pct=float(inverter_efficiency_pct),
         rectifier_relative_capacity_pct=float(rectifier_relative_capacity_pct),
         rectifier_efficiency_pct=float(rectifier_efficiency_pct),
-        parallel_with_ac_generator=parallel_with_ac_generator,
     )

@@ -12,7 +12,6 @@ from core.components.pv import (
 from core.components.wind import (
     WindPowerCurveSettings,
     WindLossSettings,
-    WindMaintenanceSettings,
     WindComponentConfig,
 )
 from core.components.battery import BatteryComponentConfig
@@ -106,9 +105,6 @@ def make_valid_wind() -> WindComponentConfig:
             electrical_losses_pct=0.0,
             curtailment_losses_pct=0.0,
         ),
-        maintenance=WindMaintenanceSettings(
-            enabled=False,
-        ),
     )
 
 
@@ -123,7 +119,6 @@ def make_valid_battery() -> BatteryComponentConfig:
         roundtrip_efficiency_pct=90.0,
         max_charge_current_a=1670.0,
         max_discharge_current_a=5000.0,
-        string_size=1,
         initial_state_of_charge_pct=100.0,
         minimum_state_of_charge_pct=20.0,
         throughput_kwh=3_000_000.0,
@@ -147,7 +142,6 @@ def make_valid_converter() -> ConverterComponentConfig:
         inverter_efficiency_pct=95.0,
         rectifier_relative_capacity_pct=100.0,
         rectifier_efficiency_pct=95.0,
-        parallel_with_ac_generator=False,
     )
 
 
@@ -194,6 +188,52 @@ def test_components_from_dict_roundtrip():
     assert cfg2.battery.battery_model_name == "Generic 1MWh Li-Ion"
     assert cfg2.converter.converter_model_name == "System Converter"
     assert cfg2.grid.grid_power_price_per_kwh == 0.10
+
+
+def test_components_from_dict_ignores_removed_clearness_cap_keys():
+    # components.json files saved before 1 December 2026 still contain the
+    # removed clearness-index cap settings; they must load, and the keys are
+    # simply dropped (the cap was off in every project).
+    cfg = make_valid_components_config()
+    data = components_to_dict(cfg)
+    data["pv"]["orientation"]["use_clearness_index_cap"] = True
+    data["pv"]["orientation"]["kt_max"] = 0.82
+
+    cfg2 = components_from_dict(data)
+
+    assert cfg2.pv.orientation == cfg.pv.orientation
+    assert not hasattr(cfg2.pv.orientation, "use_clearness_index_cap")
+    assert not hasattr(cfg2.pv.orientation, "kt_max")
+
+
+def test_components_from_dict_ignores_removed_wind_maintenance_key():
+    # components.json files saved before 1 December 2026 contain the removed
+    # wind "maintenance" flag; they must still load, with the key dropped.
+    cfg = make_valid_components_config()
+    data = components_to_dict(cfg)
+    data["wind"]["maintenance"] = {"enabled": True}
+
+    cfg2 = components_from_dict(data)
+
+    assert cfg2.wind == cfg.wind
+    assert not hasattr(cfg2.wind, "maintenance")
+
+
+def test_components_from_dict_ignores_removed_battery_and_converter_keys():
+    # Older components.json files contain battery "string_size" and converter
+    # "parallel_with_ac_generator" (removed 1 December 2026); they must still
+    # load, with the keys dropped.
+    cfg = make_valid_components_config()
+    data = components_to_dict(cfg)
+    data["battery"]["string_size"] = 4
+    data["converter"]["parallel_with_ac_generator"] = True
+
+    cfg2 = components_from_dict(data)
+
+    assert cfg2.battery == cfg.battery
+    assert cfg2.converter == cfg.converter
+    assert not hasattr(cfg2.battery, "string_size")
+    assert not hasattr(cfg2.converter, "parallel_with_ac_generator")
 
 
 # ============================================================

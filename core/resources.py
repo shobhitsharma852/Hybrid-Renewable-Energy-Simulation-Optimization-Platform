@@ -597,9 +597,11 @@ def add_clearness_index(
     Notes
     -----
     - Uses HOMER's documented EoT formula for solar time.
-    - Kt is NOT capped here — the cap (kt_max) is applied in the PV model
-      so different projects can use different cap values without re-downloading.
-    - Kt > 1 physically means the NASA data has a spurious high value for that hour.
+    - Kt is NOT capped here. These columns are a weather-data diagnostic shown
+      on the Resources page; the PV model does not read them. (The optional
+      kt_max cap that used them was removed on 1 December 2026.)
+    - Kt > 1 physically means the NASA data has a spurious high value for that
+      hour; the PV model applies HOMER's kT > 1 → 0.75 reset on its own.
     """
     out = validate_resources_dataframe(df).copy()
 

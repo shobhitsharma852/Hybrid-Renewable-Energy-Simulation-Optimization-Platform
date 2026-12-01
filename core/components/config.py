@@ -34,7 +34,6 @@ from core.components.pv import (
 from core.components.wind import (
     WindPowerCurveSettings,
     WindLossSettings,
-    WindMaintenanceSettings,
     WindComponentConfig,
     validate_wind_component,
 )
@@ -50,6 +49,20 @@ from core.components.grid import (
     GridComponentConfig,
     validate_grid_component,
 )
+
+# PV orientation keys that were removed from the model but may still appear in
+# older components.json files. components_from_dict ignores them on load.
+REMOVED_PV_ORIENTATION_KEYS = frozenset({"use_clearness_index_cap", "kt_max"})
+
+# Wind keys removed from the model (same purpose). "maintenance" was a single
+# unused on/off flag, removed on 1 December 2026.
+REMOVED_WIND_KEYS = frozenset({"maintenance"})
+
+# Battery "string_size" (never used: capacity/voltage/currents are per string)
+# and converter "parallel_with_ac_generator" (no generator in the model) were
+# removed on 1 December 2026.
+REMOVED_BATTERY_KEYS = frozenset({"string_size"})
+REMOVED_CONVERTER_KEYS = frozenset({"parallel_with_ac_generator"})
 
 
 # ============================================================
@@ -116,7 +129,14 @@ def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
 
     # ---------------- PV ----------------
     pv_mppt = PVMPPTSettings(**data["pv"]["mppt"])
-    pv_orientation = PVOrientationSettings(**data["pv"]["orientation"])
+    # Drop orientation keys that no longer exist so older components.json files
+    # still load: the clearness-index cap (use_clearness_index_cap, kt_max) was
+    # removed on 1 December 2026 and was off in every project.
+    pv_orientation_data = {
+        k: v for k, v in data["pv"]["orientation"].items()
+        if k not in REMOVED_PV_ORIENTATION_KEYS
+    }
+    pv_orientation = PVOrientationSettings(**pv_orientation_data)
     pv_temperature = PVTemperatureSettings(**data["pv"]["temperature"])
 
     pv_data = dict(data["pv"])
@@ -128,19 +148,24 @@ def components_from_dict(data: Dict[str, Any]) -> ComponentsConfig:
     # ---------------- WIND ----------------
     wind_power_curve = WindPowerCurveSettings(**data["wind"]["power_curve"])
     wind_losses = WindLossSettings(**data["wind"]["losses"])
-    wind_maintenance = WindMaintenanceSettings(**data["wind"]["maintenance"])
 
-    wind_data = dict(data["wind"])
+    # Drop wind keys that no longer exist so older components.json files still
+    # load (see REMOVED_WIND_KEYS).
+    wind_data = {k: v for k, v in data["wind"].items() if k not in REMOVED_WIND_KEYS}
     wind_data["power_curve"] = wind_power_curve
     wind_data["losses"] = wind_losses
-    wind_data["maintenance"] = wind_maintenance
     wind = WindComponentConfig(**wind_data)
 
     # ---------------- BATTERY ----------------
-    battery = BatteryComponentConfig(**data["battery"])
+    # Removed keys (see REMOVED_BATTERY_KEYS) are dropped so older files load.
+    battery = BatteryComponentConfig(**{
+        k: v for k, v in data["battery"].items() if k not in REMOVED_BATTERY_KEYS
+    })
 
     # ---------------- CONVERTER ----------------
-    converter = ConverterComponentConfig(**data["converter"])
+    converter = ConverterComponentConfig(**{
+        k: v for k, v in data["converter"].items() if k not in REMOVED_CONVERTER_KEYS
+    })
 
     # ---------------- GRID ----------------
     grid = GridComponentConfig(**data["grid"])

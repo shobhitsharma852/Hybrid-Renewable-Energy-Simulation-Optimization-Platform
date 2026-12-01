@@ -22,7 +22,6 @@ from core.components.wind import (
     WindComponentConfig,
     WindPowerCurveSettings,
     WindLossSettings,
-    WindMaintenanceSettings,
 )
 from core.components.config import ComponentsConfig
 from core.optimization.design_point import DesignPoint
@@ -57,7 +56,6 @@ def _wind_only_components() -> ComponentsConfig:
                 electrical_losses_pct=0.0,
                 curtailment_losses_pct=0.0,
             ),
-            maintenance=WindMaintenanceSettings(enabled=False),
         ),
         battery=BatteryComponentConfig(enabled=False),
         converter=ConverterComponentConfig(inverter_efficiency_pct=100.0, rectifier_efficiency_pct=100.0),
@@ -239,7 +237,6 @@ class TestBatteryRenewableFractionTimestepScaling:
                     electrical_losses_pct=0.0,
                     curtailment_losses_pct=0.0,
                 ),
-                maintenance=WindMaintenanceSettings(enabled=False),
             ),
             battery=BatteryComponentConfig(
                 enabled=True,

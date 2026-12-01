@@ -126,14 +126,8 @@ def render_battery_component_panel(currency_symbol: str = "₹") -> None:
             step=1.0,
             key="ui_battery_roundtrip_efficiency_pct",
         )
-
-        string_size = st.number_input(
-            "String Size",
-            min_value=1,
-            value=int(st.session_state.get("ui_battery_string_size", DEFAULT_BATTERY.string_size)),
-            step=1,
-            key="ui_battery_string_size",
-        )
+        # ("String Size" was removed on 1 December 2026 — capacity, voltage and
+        # currents above are already per string.)
 
     with c2:
         max_charge_current_a = st.number_input(
@@ -482,7 +476,6 @@ def render_battery_component_panel(currency_symbol: str = "₹") -> None:
                 roundtrip_efficiency_pct=float(roundtrip_efficiency_pct),
                 max_charge_current_a=float(max_charge_current_a),
                 max_discharge_current_a=float(max_discharge_current_a),
-                string_size=int(string_size),
                 initial_state_of_charge_pct=float(initial_state_of_charge_pct),
                 minimum_state_of_charge_pct=float(minimum_state_of_charge_pct),
                 throughput_kwh=float(throughput_kwh),
@@ -523,7 +516,6 @@ def build_battery_component_from_state(
     roundtrip_efficiency_pct: float,
     max_charge_current_a: float,
     max_discharge_current_a: float,
-    string_size: int,
     initial_state_of_charge_pct: float,
     minimum_state_of_charge_pct: float,
     throughput_kwh: float,
@@ -554,7 +546,6 @@ def build_battery_component_from_state(
         roundtrip_efficiency_pct=float(roundtrip_efficiency_pct),
         max_charge_current_a=float(max_charge_current_a),
         max_discharge_current_a=float(max_discharge_current_a),
-        string_size=int(string_size),
         initial_state_of_charge_pct=float(initial_state_of_charge_pct),
         minimum_state_of_charge_pct=float(minimum_state_of_charge_pct),
         throughput_kwh=float(throughput_kwh),

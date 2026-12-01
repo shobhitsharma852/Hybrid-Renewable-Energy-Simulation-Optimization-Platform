@@ -1,6 +1,10 @@
 import streamlit as st
 
-from dashboard.ui.feature_flags import SHOW_INSOLARE_OPTIMIZER_UI
+from dashboard.ui.feature_flags import (
+    SHOW_INSOLARE_OPTIMIZER_UI,
+    SHOW_PV_MPPT_UI,
+    SHOW_PV_TRACKING_OPTIONS,
+)
 from dashboard.ui.formatting import formatted_number_input
 from core.components.pv import (
     PVMPPTSettings,
@@ -138,54 +142,67 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
     st.subheader("Advanced Settings")
 
     # ------------------ MPPT ------------------
+    # Hidden behind SHOW_PV_MPPT_UI (see dashboard/ui/feature_flags.py): MPPT is
+    # not yet used by the simulation or the NPC. While hidden, the variables the
+    # Validate button needs fall back to the PVMPPTSettings defaults.
 
-    with st.expander("MPPT Settings"):
+    _default_mppt = PVMPPTSettings()
+    mppt_enabled = _default_mppt.enabled
+    mppt_lifetime_years = _default_mppt.lifetime_years
+    mppt_sizing_mode = _default_mppt.sizing_mode
+    pv_to_conv_ratio_options_text = ", ".join(str(v) for v in _default_mppt.pv_to_conv_ratio_options)
+    mppt_capacity_kw_options_text = ", ".join(str(v) for v in _default_mppt.capacity_kw_options)
+    mppt_efficiency_pct = _default_mppt.efficiency_pct
+    use_efficiency_table = _default_mppt.use_efficiency_table
 
-        mppt_enabled = st.checkbox(
-            "Enable MPPT",
-            value=st.session_state.get("ui_pv_mppt_enabled", False),
-            key="ui_pv_mppt_enabled",
-        )
+    if SHOW_PV_MPPT_UI:
+        with st.expander("MPPT Settings"):
 
-        mppt_lifetime_years = st.number_input(
-            "MPPT Lifetime (years)",
-            min_value=1,
-            value=15,
-            key="ui_pv_mppt_lifetime_years",
-        )
+            mppt_enabled = st.checkbox(
+                "Enable MPPT",
+                value=st.session_state.get("ui_pv_mppt_enabled", False),
+                key="ui_pv_mppt_enabled",
+            )
 
-        mppt_sizing_mode = st.selectbox(
-            "MPPT Sizing Mode",
-            ["ratio", "capacity"],
-            index=0,
-            key="ui_pv_mppt_sizing_mode",
-        )
+            mppt_lifetime_years = st.number_input(
+                "MPPT Lifetime (years)",
+                min_value=1,
+                value=15,
+                key="ui_pv_mppt_lifetime_years",
+            )
 
-        pv_to_conv_ratio_options_text = st.text_input(
-            "PV-to-Converter Ratio Options",
-            value="1.0",
-            key="ui_pv_pv_to_conv_ratio_options_text",
-        )
+            mppt_sizing_mode = st.selectbox(
+                "MPPT Sizing Mode",
+                ["ratio", "capacity"],
+                index=0,
+                key="ui_pv_mppt_sizing_mode",
+            )
 
-        mppt_capacity_kw_options_text = st.text_input(
-            "MPPT Capacity Options (kW)",
-            value="1.0",
-            key="ui_pv_mppt_capacity_kw_options_text",
-        )
+            pv_to_conv_ratio_options_text = st.text_input(
+                "PV-to-Converter Ratio Options",
+                value="1.0",
+                key="ui_pv_pv_to_conv_ratio_options_text",
+            )
 
-        mppt_efficiency_pct = st.number_input(
-            "MPPT Efficiency (%)",
-            min_value=0.01,
-            max_value=100.0,
-            value=95.0,
-            key="ui_pv_mppt_efficiency_pct",
-        )
+            mppt_capacity_kw_options_text = st.text_input(
+                "MPPT Capacity Options (kW)",
+                value="1.0",
+                key="ui_pv_mppt_capacity_kw_options_text",
+            )
 
-        use_efficiency_table = st.checkbox(
-            "Use Efficiency Table",
-            value=st.session_state.get("ui_pv_use_efficiency_table", False),
-            key="ui_pv_use_efficiency_table",
-        )
+            mppt_efficiency_pct = st.number_input(
+                "MPPT Efficiency (%)",
+                min_value=0.01,
+                max_value=100.0,
+                value=95.0,
+                key="ui_pv_mppt_efficiency_pct",
+            )
+
+            use_efficiency_table = st.checkbox(
+                "Use Efficiency Table",
+                value=st.session_state.get("ui_pv_use_efficiency_table", False),
+                key="ui_pv_use_efficiency_table",
+            )
 
     # ------------------ ORIENTATION ------------------
 
@@ -205,9 +222,21 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
             key="ui_pv_ground_reflectance_pct",
         )
 
+        # Tracking choices are gated by SHOW_PV_TRACKING_OPTIONS: the PV model
+        # only computes fixed panels today, so while the flag is False only
+        # "no_tracking" is offered. A project saved earlier with single/dual
+        # axis is shown (and saved) as no_tracking — it already produced
+        # fixed-panel results, so this changes no numbers.
+        if SHOW_PV_TRACKING_OPTIONS:
+            tracking_options = ["no_tracking", "single_axis", "dual_axis"]
+        else:
+            tracking_options = ["no_tracking"]
+        if st.session_state.get("ui_pv_tracking_system") not in tracking_options:
+            st.session_state["ui_pv_tracking_system"] = tracking_options[0]
+
         tracking_system = st.selectbox(
             "Tracking System",
-            ["no_tracking", "single_axis", "dual_axis"],
+            tracking_options,
             key="ui_pv_tracking_system",
         )
 
@@ -239,31 +268,8 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
             disabled=use_default_azimuth,
             key="ui_pv_panel_azimuth_deg",
         )
-
-        st.divider()
-        use_clearness_index_cap = st.checkbox(
-            "Use Clearness Index Cap (optional, not HOMER behaviour)",
-            value=st.session_state.get("ui_pv_use_clearness_index_cap", False),
-            key="ui_pv_use_clearness_index_cap",
-            help=(
-                "When ON: effective GHI = min(Kt, kt_max) x G0 in every hour. "
-                "Requires clearness index columns in the saved resources CSV "
-                "(compute them on the Resources page). "
-                "Leave OFF to match HOMER: the PV model already replaces Kt > 1 "
-                "with 0.75, which is what HOMER does."
-            ),
-        )
-
-        kt_max = st.number_input(
-            "Kt Max (clearness index cap)",
-            min_value=0.50,
-            max_value=1.00,
-            value=st.session_state.get("ui_pv_kt_max", 0.82),
-            step=0.01,
-            disabled=not use_clearness_index_cap,
-            key="ui_pv_kt_max",
-            help="Duffie & Beckman clear-sky maximum = 0.82. HOMER does not apply this cap.",
-        )
+        # (The "Use Clearness Index Cap" / "Kt Max" inputs were removed on
+        # 1 December 2026 — see the note in core/components/pv.py.)
 
     # ------------------ TEMPERATURE ------------------
 
@@ -330,8 +336,6 @@ def render_pv_component_panel(currency_symbol: str = "₹") -> None:
                 panel_slope_deg=None if use_default_slope else panel_slope_deg,
                 use_default_azimuth=use_default_azimuth,
                 panel_azimuth_deg=None if use_default_azimuth else panel_azimuth_deg,
-                use_clearness_index_cap=use_clearness_index_cap,
-                kt_max=float(kt_max),
             )
 
             temperature = PVTemperatureSettings(
@@ -391,8 +395,6 @@ def build_pv_component_from_state(
     panel_slope_deg: float,
     use_default_azimuth: bool,
     panel_azimuth_deg: float,
-    use_clearness_index_cap: bool,
-    kt_max: float,
     temperature_enabled: bool,
     temperature_coefficient_pct_per_degC: float,
     nominal_operating_cell_temp_c: float,
@@ -420,8 +422,6 @@ def build_pv_component_from_state(
         panel_slope_deg=None if use_default_slope else float(panel_slope_deg),
         use_default_azimuth=use_default_azimuth,
         panel_azimuth_deg=None if use_default_azimuth else float(panel_azimuth_deg),
-        use_clearness_index_cap=use_clearness_index_cap,
-        kt_max=float(kt_max),
     )
 
     temperature = PVTemperatureSettings(

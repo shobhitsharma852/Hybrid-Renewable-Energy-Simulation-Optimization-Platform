@@ -87,8 +87,9 @@ class BatteryComponentConfig:
     # Maximum discharge current of one string (A)
     max_discharge_current_a: float = 5000.0
 
-    # String size multiplier shown in HOMER-like UI
-    string_size: int = 1
+    # (string_size — a "batteries per string" multiplier — was removed on
+    # 1 December 2026: it was never used, because capacity, voltage and currents
+    # are entered per string directly. Old files with it load; config.py drops it.)
 
     # Initial state of charge (%)
     initial_state_of_charge_pct: float = 100.0
@@ -308,9 +309,6 @@ def validate_battery_component(battery: BatteryComponentConfig) -> None:
 
     if battery.max_discharge_current_a <= 0:
         raise ValueError("Battery max_discharge_current_a must be > 0")
-
-    if battery.string_size <= 0:
-        raise ValueError("Battery string_size must be > 0")
 
     if not (0 <= battery.initial_state_of_charge_pct <= 100):
         raise ValueError("Battery initial_state_of_charge_pct must be between 0 and 100")

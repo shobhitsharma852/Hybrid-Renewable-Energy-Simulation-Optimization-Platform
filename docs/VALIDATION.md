@@ -38,8 +38,9 @@ from its exports and are covered by tests; do not "correct" them back.
    because errors cancelled (hourly RMSE 85.9 kW vs 6.8 kW now).
 3. **Cell temperature** uses HOMER's efficiency-aware NOCT balance (τα = 0.9).
 4. **Clearness above 1** is replaced by kT = 0.75 (GHI = 0.75 × G0), triggered
-   at exactly kT > 1 while the sun is above the horizon. The optional 0.82
-   clearness cap is not HOMER behaviour and is off in the Dhule projects.
+   at exactly kT > 1 while the sun is above the horizon. The earlier optional
+   0.82 clearness cap (not HOMER behaviour) was removed on 1 December 2026:
+   it had been compensating for items 1–3, and PV matches HOMER without it.
 5. **Sub-hourly steps hold hourly data flat** across the hour, as HOMER does.
    This is why both models produce less PV at 1 minute near sunrise.
 6. **LCOE** divides annualized cost by load served **plus grid sales**. HOMER's

@@ -85,16 +85,12 @@ class WindLossSettings:
     curtailment_losses_pct: float = 0.0
 
 
-@dataclass(frozen=True)
-class WindMaintenanceSettings:
-    """
-    Advanced wind maintenance settings.
-
-    For Phase 1, we only keep the enabled flag.
-    A detailed maintenance table can be added later.
-    """
-
-    enabled: bool = False
+# Note: WindMaintenanceSettings (a single "enabled" flag with no schedule or
+# calculation behind it) was removed on 1 December 2026. Downtime is modelled by
+# losses.availability_losses_pct and routine cost by om_cost_per_turbine_per_year.
+# A future "one-off costs in chosen years" table for all components is listed in
+# docs/FUTURE_UPDATES.md. Old components.json files with a "maintenance" key load
+# normally; config.py drops it.
 
 
 # ============================================================
@@ -150,7 +146,6 @@ class WindComponentConfig:
     # Advanced grouped settings
     power_curve: WindPowerCurveSettings = field(default_factory=WindPowerCurveSettings)
     losses: WindLossSettings = field(default_factory=WindLossSettings)
-    maintenance: WindMaintenanceSettings = field(default_factory=WindMaintenanceSettings)
 
 
 # ============================================================
@@ -225,17 +220,6 @@ def validate_wind_loss_settings(losses: WindLossSettings) -> None:
             raise ValueError("All wind loss percentages must be between 0 and 100")
 
 
-def validate_wind_maintenance_settings(_maintenance: WindMaintenanceSettings) -> None:
-    """
-    Validate wind maintenance settings.
-
-    Phase 1:
-    - only enabled flag exists
-    - no extra validation needed yet
-    """
-    return None
-
-
 def validate_wind_component(wind: WindComponentConfig) -> None:
     """
     Validate the full wind component configuration.
@@ -273,4 +257,3 @@ def validate_wind_component(wind: WindComponentConfig) -> None:
 
     validate_wind_power_curve_settings(wind.power_curve)
     validate_wind_loss_settings(wind.losses)
-    validate_wind_maintenance_settings(wind.maintenance)
